@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRIPTO // TERMINAL</title>
+    <style>
+        :root {
+            --bg: #070707;
+            --surface: #0e0e0e;
+            --border: #242424;
+            --border-bright: #444444;
+            --text: #e6e6e6;
+            --muted: #707070;
+            --accent: #00ff88;
+            --down: #ff4757;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: "JetBrains Mono", "Fira Code", "SF Mono", Consolas, monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 2rem 1rem;
+        }
+
+        .terminal {
+            width: 100%;
+            max-width: 720px;
+        }
+
+        /* Header */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 0.75rem;
+            margin-bottom: 1.25rem;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            font-size: 0.95rem;
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            background: var(--accent);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--accent);
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        #status-text {
+            color: var(--muted);
+            font-size: 0.75rem;
+        }
+
+        button {
+            background: transparent;
+            color: var(--text);
+            border: 1px solid var(--border-bright);
+            font-family: inherit;
+            font-size: 0.75rem;
+            padding: 0.4rem 0.75rem;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            transition: all 0.15s ease;
+        }
+
+        button:hover {
+            border-color: var(--text);
+            background: #1a1a1a;
+        }
+
+        button.primary {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        button.primary:hover {
+            background: rgba(0, 255, 136, 0.1);
+        }
+
+        /* Tabla minimalista tipo CLI */
+        .table-header,
+        .coin-row {
+            display: grid;
+            grid-template-columns: 1.6fr 1fr 0.9fr 0.4fr;
+            align-items: center;
+            padding: 0.75rem 0.65rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .table-header {
+            color: var(--muted);
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            border-bottom: 1px solid var(--border-bright);
+        }
+
+        .coin-row:hover {
+            background: var(--surface);
+        }
+
+        .coin-id {
+            display: flex;
+            align-items: baseline;
+            gap: 0.5rem;
+        }
+
+        .symbol {
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--text);
+        }
+
+        .name {
+            color: var(--muted);
+            font-size: 0.75rem;
+        }
+
+        .right {
+            text-align: right;
+        }
+
+        .price {
+            font-weight: 600;
+        }
+
+        .up { color: var(--accent); }
+        .down { color: var(--down); }
+
+        .remove-btn {
+            border: none;
+            color: var(--muted);
+            padding: 0.2rem 0.4rem;
+            font-size: 0.85rem;
+        }
+
+        .remove-btn:hover {
+            color: var(--down);
+            background: transparent;
+        }
+
+        /* Modal interactivo */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+            z-index: 100;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .modal {
+            width: 100%;
+            max-width: 440px;
+            background: var(--bg);
+            border: 1px solid var(--border-bright);
+            padding: 1.25rem;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 0.65rem;
+            margin-bottom: 1rem;
+            font-size: 0.8rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        .search-row {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        input {
+            flex: 1;
+            background: var(--surface);
+            border: 1px solid var(--border-bright);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 0.8rem;
+            padding: 0.5rem 0.7rem;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: var(--accent);
+        }
+
+        .results {
+            max-height: 220px;
+            overflow-y: auto;
+            border-top: 1px solid var(--border);
+        }
+
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.6rem 0.25rem;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.8rem;
+        }
+
+        .empty-msg {
+            color: var(--muted);
+            padding: 1.5rem 0.5rem;
+            text-align: center;
+            font-size: 0.8rem;
+        }
+
+        footer {
+            margin-top: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            color: var(--muted);
+            font-size: 0.7rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="terminal">
+        <header>
+            <div class="brand">
+                <span class="status-dot"></span>
+                <span>CRIPTO // TERMINAL</span>
+            </div>
+            <div class="header-actions">
+                <span id="status-text">sync: iniciando...</span>
+                <button id="refresh-btn">[↻] Sync</button>
+                <button class="primary" id="open-modal-btn">[+] Moneda</button>
+            </div>
+        </header>
+
+        <div class="table-header">
+            <span>Asset</span>
+            <span class="right">Price (USD)</span>
+            <span class="right">24h %</span>
+            <span class="right">Del</span>
+        </div>
+
+        <main id="watchlist"></main>
+
+        <footer>
+            <span>data: coingecko api</span>
+            <span id="count-text">0 assets</span>
+        </footer>
+    </div>
+
+    <!-- Modal para buscar y agregar monedas -->
+    <div class="modal-backdrop" id="modal">
+        <div class="modal">
+            <div class="modal-header">
+                <span>&gt;_ agregar moneda</span>
+                <button id="close-modal-btn">[X]</button>
+            </div>
+            <div class="search-row">
+                <input type="text" id="search-input" placeholder="Ej: bitcoin, solana, polkadot...">
+                <button class="primary" id="search-btn">Buscar</button>
+            </div>
+            <div class="results" id="search-results">
+                <div class="empty-msg">Escribe un nombre o símbolo para buscar.</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DEFAULT_COINS = [
+            'polkadot',
+            'internet-computer',
+            'ordinals',
+            'pyth-network',
+            'verasity',
+            'fetch-ai',
+            'matic-network',
+            'chainlink',
+            'numbers-protocol'
+        ];
+
+        let watchlist = JSON.parse(localStorage.getItem('cripto_terminal_list')) || DEFAULT_COINS;
+
+        const watchlistEl = document.getElementById('watchlist');
+        const statusText = document.getElementById('status-text');
+        const countText = document.getElementById('count-text');
+        const modal = document.getElementById('modal');
+        const searchInput = document.getElementById('search-input');
+        const searchResults = document.getElementById('search-results');
+
+        function saveList() {
+            localStorage.setItem('cripto_terminal_list', JSON.stringify(watchlist));
+            countText.textContent = `${watchlist.length} assets`;
+        }
+
+        async function fetchPrices() {
+            countText.textContent = `${watchlist.length} assets`;
+            if (watchlist.length === 0) {
+                watchlistEl.innerHTML = '<div class="empty-msg">Sin monedas en seguimiento. Usa [+] Moneda para agregar.</div>';
+                statusText.textContent = 'sync: idle';
+                return;
+            }
+
+            statusText.textContent = 'sync: actualizando...';
+            const ids = watchlist.join(',');
+            const url = `https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${ids}&order=market_cap_desc&sparkline=false`;
+
+            try {
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('API limit');
+                const data = await res.json();
+                renderList(data);
+                const now = new Date();
+                statusText.textContent = `sync: ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+            } catch (err) {
+                statusText.textContent = 'sync: esperando API...';
+            }
+        }
+
+        function renderList(coins) {
+            watchlistEl.innerHTML = '';
+            watchlist.forEach(id => {
+                const coin = coins.find(c => c.id === id);
+                if (!coin) return;
+
+                const change = coin.price_change_percentage_24h || 0;
+                const isUp = change >= 0;
+                const price = coin.current_price < 1
+                    ? `$${coin.current_price.toFixed(5)}`
+                    : `$${coin.current_price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+                const row = document.createElement('div');
+                row.className = 'coin-row';
+                row.innerHTML = `
+                    <div class="coin-id">
+                        <span class="symbol">${coin.symbol}</span>
+                        <span class="name">${coin.name}</span>
+                    </div>
+                    <span class="right price">${price}</span>
+                    <span class="right ${isUp ? 'up' : 'down'}">${isUp ? '+' : ''}${change.toFixed(2)}%</span>
+                    <span class="right">
+                        <button class="remove-btn" onclick="removeCoin('${coin.id}')" title="Quitar">✕</button>
+                    </span>
+                `;
+                watchlistEl.appendChild(row);
+            });
+        }
+
+        window.removeCoin = function(id) {
+            watchlist = watchlist.filter(item => item !== id);
+            saveList();
+            fetchPrices();
+        };
+
+        window.addCoin = function(id) {
+            if (!watchlist.includes(id)) {
+                watchlist.unshift(id);
+                saveList();
+                fetchPrices();
+            }
+            modal.classList.remove('open');
+        };
+
+        async function searchCoin() {
+            const q = searchInput.value.trim();
+            if (!q) return;
+            searchResults.innerHTML = '<div class="empty-msg">Buscando...</div>';
+            try {
+                const res = await fetch(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`);
+                const data = await res.json();
+                const items = (data.coins || []).slice(0, 8);
+                if (items.length === 0) {
+                    searchResults.innerHTML = '<div class="empty-msg">No se encontraron resultados.</div>';
+                    return;
+                }
+                searchResults.innerHTML = '';
+                items.forEach(coin => {
+                    const already = watchlist.includes(coin.id);
+                    const div = document.createElement('div');
+                    div.className = 'result-item';
+                    div.innerHTML = `
+                        <span><strong>${coin.symbol.toUpperCase()}</strong> <span class="name">${coin.name}</span></span>
+                        <button class="${already ? '' : 'primary'}" ${already ? 'disabled' : `onclick="addCoin('${coin.id}')"`}>
+                            ${already ? 'Activa' : '+ Agregar'}
+                        </button>
+                    `;
+                    searchResults.appendChild(div);
+                });
+            } catch (e) {
+                searchResults.innerHTML = '<div class="empty-msg">Error al conectar con la API.</div>';
+            }
+        }
+
+        document.getElementById('open-modal-btn').addEventListener('click', () => {
+            modal.classList.add('open');
+            searchInput.focus();
+        });
+        document.getElementById('close-modal-btn').addEventListener('click', () => modal.classList.remove('open'));
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) modal.classList.remove('open');
+        });
+        document.getElementById('search-btn').addEventListener('click', searchCoin);
+        searchInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') searchCoin();
+        });
+        document.getElementById('refresh-btn').addEventListener('click', fetchPrices);
+
+        fetchPrices();
+        setInterval(fetchPrices, 60000);
+    </script>
+</body>
+</html>
