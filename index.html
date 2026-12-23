@@ -1069,8 +1069,9 @@
                 <thead><tr><th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Fecha</th><th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Tipo</th><th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Monto</th><th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Nota</th></tr></thead>
                 <tbody id="whale-tx-body"></tbody>
             </table>
+            <div id="whale-qty-hint" style="font-size:0.74rem;color:var(--muted);margin-bottom:0.45rem;">Cantidad sugerida: --</div>
             <form id="whale-form" style="display:grid;grid-template-columns:1fr 1fr 1.2fr auto;gap:0.45rem;">
-                <select id="whale-tx-type"><option value="IN CEX">IN CEX</option><option value="OUT CEX">OUT CEX</option><option value="TRANSFER">TRANSFER</option></select>
+                <select id="whale-tx-type"><option value="VENTA">Venta (entró a exchange)</option><option value="COMPRA">Compra (salió a wallet)</option><option value="MOVIMIENTO">Movimiento</option></select>
                 <input id="whale-tx-amount" type="text" placeholder="Ej: +1,250 ETH" required>
                 <input id="whale-tx-note" type="text" placeholder="Nota o tx">
                 <button class="primary" type="submit">+ Log</button>
@@ -1133,6 +1134,48 @@
     localStorage.setItem('cripto_terminal_whales', JSON.stringify(profiles));
     e.target.reset();
     render();
+  });
+})();
+</script>
+
+
+<script>
+(() => {
+  const KEY = 'cripto_terminal_whales';
+  function getProfiles() {
+    try { return JSON.parse(localStorage.getItem(KEY) || 'null') || []; } catch (_) { return []; }
+  }
+  function normalizeType(t) {
+    if (t === 'IN CEX' || t === 'VENTA') return 'VENTA';
+    if (t === 'OUT CEX' || t === 'COMPRA') return 'COMPRA';
+    return 'MOVIMIENTO';
+  }
+  function suggestWhaleAmount() {
+    const sel = document.getElementById('whale-tx-type');
+    const amtInput = document.getElementById('whale-tx-amount');
+    const hint = document.getElementById('whale-qty-hint');
+    const tabs = [...document.querySelectorAll('#whale-tabs button')];
+    const activeIdx = Math.max(0, tabs.findIndex(b => b.classList.contains('active')));
+    const profiles = getProfiles();
+    const w = profiles[activeIdx];
+    if (!sel || !amtInput || !hint || !w) return;
+
+    const wanted = normalizeType(sel.value);
+    const match = (w.txs || []).find(tx => normalizeType(tx.type) === wanted && tx.amount && !/verificar/i.test(tx.amount));
+    if (match) {
+      hint.textContent = `Última ${wanted.toLowerCase()} registrada en ${w.label}: ${match.amount}`;
+      if (!amtInput.value.trim()) amtInput.value = match.amount;
+    } else {
+      hint.textContent = `Sin historial previo de ${wanted.toLowerCase()} en ${w.label} (balance ref: ${w.balance || 'manual'})`;
+    }
+  }
+  document.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'whale-tx-type') suggestWhaleAmount();
+  });
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#whale-tabs button') || e.target.closest('#open-whales-btn')) {
+      setTimeout(suggestWhaleAmount, 30);
+    }
   });
 })();
 </script>
