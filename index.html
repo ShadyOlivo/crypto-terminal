@@ -1071,14 +1071,14 @@
             <div style="display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.65rem;font-size:0.74rem;color:var(--muted);">
                 <span id="whale-wallet-meta">--</span>
                 <a id="whale-live-link" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
-                    <button type="button">Ver movimientos en vivo ↗</button>
+                    <button type="button">Ver en explorador ↗</button>
                 </a>
             </div>
             <table style="width:100%;border-collapse:collapse;font-size:0.76rem;margin-bottom:0.75rem;">
                 <thead>
                     <tr>
                         <th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Fecha</th>
-                        <th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Dirección</th>
+                        <th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Tx</th>
                         <th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Tipo</th>
                         <th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Monto</th>
                     </tr>
@@ -1088,36 +1088,21 @@
             <div id="whale-feed-status" style="font-size:0.72rem;color:var(--muted);"></div>
         </div>
     </div>
-            <table style="width:100%;border-collapse:collapse;font-size:0.76rem;margin-bottom:0.9rem;">
-                <thead><tr><th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Fecha</th><th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Tipo</th><th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Monto</th><th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Nota</th></tr></thead>
-                <tbody id="whale-tx-body"></tbody>
-            </table>
-            <div id="whale-qty-hint" style="font-size:0.74rem;color:var(--muted);margin-bottom:0.45rem;">Cantidad sugerida: --</div>
-            <form id="whale-form" style="display:grid;grid-template-columns:1fr 1fr 1.2fr auto;gap:0.45rem;">
-                <select id="whale-tx-type"><option value="VENTA">Venta (entró a exchange)</option><option value="COMPRA">Compra (salió a wallet)</option><option value="MOVIMIENTO">Movimiento</option></select>
-                <input id="whale-tx-amount" type="text" placeholder="Ej: +1,250 ETH" required>
-                <input id="whale-tx-note" type="text" placeholder="Nota o tx">
-                <button class="primary" type="submit">+ Log</button>
-            </form>
-        </div>
-    </div>
-
 
 <script>
 (() => {
-  // Catálogo inicial por moneda (sustituye/amplía con direcciones verificadas en tu explorador)
   const WHALE_BOOK = {
     BTC: [
       {
-        name: 'Custodia / Reserva pública #1',
-        tag: 'Verificar etiqueta en Arkham/Mempool',
+        name: 'Reserva pública #1',
+        tag: 'Verificar etiqueta en Mempool/Arkham',
         address: '34xp4vRoCGJym3xR7yCVPFHoCNxv4Twseo',
         explorer: 'https://mempool.space/address/34xp4vRoCGJym3xR7yCVPFHoCNxv4Twseo',
         apiTx: 'https://mempool.space/api/address/34xp4vRoCGJym3xR7yCVPFHoCNxv4Twseo/txs'
       },
       {
         name: 'Reserva pública #2',
-        tag: 'Verificar etiqueta en Arkham/Mempool',
+        tag: 'Verificar etiqueta en Mempool/Arkham',
         address: 'bc1qgdjqv0av3q56jvd82tkdjpy7gdp9ut8tlqm2de',
         explorer: 'https://mempool.space/address/bc1qgdjqv0av3q56jvd82tkdjpy7gdp9ut8tlqm2de',
         apiTx: 'https://mempool.space/api/address/bc1qgdjqv0av3q56jvd82tkdjpy7gdp9ut8tlqm2de/txs'
@@ -1125,7 +1110,7 @@
     ],
     ETH: [
       {
-        name: 'Binance 14 (Hot/Operativa)',
+        name: 'Binance 14 (Operativa)',
         tag: 'Exchange (flujo agregado)',
         address: '0x28C6c06298d514Db089934071355E5743bf21d60',
         explorer: 'https://etherscan.io/address/0x28C6c06298d514Db089934071355E5743bf21d60',
@@ -1135,7 +1120,7 @@
     SOL: [
       {
         name: 'Cuenta vigilada SOL #1',
-        tag: 'Confirmar etiqueta en Solscan',
+        tag: 'Confirmar en Solscan',
         address: '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM',
         explorer: 'https://solscan.io/account/9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM',
         apiTx: null
@@ -1154,7 +1139,7 @@
     status.textContent = '';
 
     if (!wallet.apiTx) {
-      body.innerHTML = '<tr><td colspan="4" style="padding:0.5rem;">Sin feed directo en navegador para esta red; usa "Ver movimientos en vivo".</td></tr>';
+      body.innerHTML = '<tr><td colspan="4" style="padding:0.5rem;">Sin feed directo en navegador; usa "Ver en explorador".</td></tr>';
       return;
     }
 
@@ -1166,14 +1151,14 @@
         const outSats = (tx.vout || []).reduce((acc, o) => acc + (o.scriptpubkey_address === wallet.address ? (o.value || 0) : 0), 0);
         const inSats = (tx.vin || []).reduce((acc, i) => acc + (i.prevout?.scriptpubkey_address === wallet.address ? (i.prevout?.value || 0) : 0), 0);
         const netBtc = (outSats - inSats) / 1e8;
-        const tipo = netBtc > 0 ? 'ENTRADA (recibió)' : netBtc < 0 ? 'SALIDA (envió)' : 'INTERNA';
+        const tipo = netBtc > 0 ? 'ENTRADA' : netBtc < 0 ? 'SALIDA' : 'INTERNA';
         const fecha = tx.status?.block_time ? new Date(tx.status.block_time * 1000).toLocaleDateString() : 'Pendiente';
         return `<tr><td style="padding:0.35rem;">${fecha}</td><td style="padding:0.35rem;font-family:monospace;">${tx.txid.slice(0,10)}…</td><td style="padding:0.35rem;">${tipo}</td><td style="padding:0.35rem;">${Math.abs(netBtc).toFixed(4)} BTC</td></tr>`;
       });
-      body.innerHTML = rows.join('') || '<tr><td colspan="4" style="padding:0.5rem;">Sin transacciones recientes.</td></tr>';
-      status.textContent = 'Fuente: mempool.space (últimas confirmadas/pendientes).';
+      body.innerHTML = rows.join('') || '<tr><td colspan="4" style="padding:0.5rem;">Sin movimientos recientes.</td></tr>';
+      status.textContent = 'Fuente: mempool.space';
     } catch (err) {
-      body.innerHTML = '<tr><td colspan="4" style="padding:0.5rem;">No se pudo leer el feed en vivo (red/CORS/límite). Abre el explorador.</td></tr>';
+      body.innerHTML = '<tr><td colspan="4" style="padding:0.5rem;">No se pudo leer en vivo. Abre el explorador.</td></tr>';
       status.textContent = 'Detalle: ' + err.message;
     }
   }
@@ -1183,7 +1168,6 @@
     const tabs = document.getElementById('whale-wallet-tabs');
     if (!sel || !tabs) return;
     sel.value = coin;
-
     const list = WHALE_BOOK[coin] || [];
     if (walletIdx >= list.length) walletIdx = 0;
 
@@ -1222,48 +1206,5 @@
   });
 })();
 </script>
-
-
-<script>
-(() => {
-  const KEY = 'cripto_terminal_whales';
-  function getProfiles() {
-    try { return JSON.parse(localStorage.getItem(KEY) || 'null') || []; } catch (_) { return []; }
-  }
-  function normalizeType(t) {
-    if (t === 'IN CEX' || t === 'VENTA') return 'VENTA';
-    if (t === 'OUT CEX' || t === 'COMPRA') return 'COMPRA';
-    return 'MOVIMIENTO';
-  }
-  function suggestWhaleAmount() {
-    const sel = document.getElementById('whale-tx-type');
-    const amtInput = document.getElementById('whale-tx-amount');
-    const hint = document.getElementById('whale-qty-hint');
-    const tabs = [...document.querySelectorAll('#whale-tabs button')];
-    const activeIdx = Math.max(0, tabs.findIndex(b => b.classList.contains('active')));
-    const profiles = getProfiles();
-    const w = profiles[activeIdx];
-    if (!sel || !amtInput || !hint || !w) return;
-
-    const wanted = normalizeType(sel.value);
-    const match = (w.txs || []).find(tx => normalizeType(tx.type) === wanted && tx.amount && !/verificar/i.test(tx.amount));
-    if (match) {
-      hint.textContent = `Última ${wanted.toLowerCase()} registrada en ${w.label}: ${match.amount}`;
-      if (!amtInput.value.trim()) amtInput.value = match.amount;
-    } else {
-      hint.textContent = `Sin historial previo de ${wanted.toLowerCase()} en ${w.label} (balance ref: ${w.balance || 'manual'})`;
-    }
-  }
-  document.addEventListener('change', (e) => {
-    if (e.target && e.target.id === 'whale-tx-type') suggestWhaleAmount();
-  });
-  document.addEventListener('click', (e) => {
-    if (e.target.closest('#whale-tabs button') || e.target.closest('#open-whales-btn')) {
-      setTimeout(suggestWhaleAmount, 30);
-    }
-  });
-})();
-</script>
-
 </body>
 </html>
