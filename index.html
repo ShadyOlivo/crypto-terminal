@@ -899,7 +899,9 @@
                 explorer: 'https://etherscan.io/address/0x28C6c06298d514Db089934071355E5743bf21d60',
                 balance: 'Referencia manual',
                 bias: 'Neutral',
-                txs: [{ date: 'Hoy', type: 'TRANSFER', amount: 'Verificar en vivo', note: 'Abrir explorador' }]
+                txs: [
+                    { date: 'Hoy', type: 'TRANSFER', amount: 'Verificar en vivo', note: 'Abrir explorador' }
+                ]
             },
             {
                 id: 'btc-cold',
@@ -910,7 +912,9 @@
                 explorer: 'https://mempool.space/',
                 balance: 'Referencia manual',
                 bias: 'Acumulación',
-                txs: [{ date: '7d', type: 'OUT CEX', amount: 'Contrastar UTXO', note: 'Revisar mempool' }]
+                txs: [
+                    { date: '7d', type: 'OUT CEX', amount: 'Contrastar UTXO', note: 'Revisar mempool' }
+                ]
             },
             {
                 id: 'sol-fund',
@@ -921,12 +925,16 @@
                 explorer: 'https://solscan.io/',
                 balance: 'Referencia manual',
                 bias: 'Distribución',
-                txs: [{ date: '7d', type: 'IN CEX', amount: 'Contrastar flujo', note: 'Revisar Solscan' }]
+                txs: [
+                    { date: '7d', type: 'IN CEX', amount: 'Contrastar flujo', note: 'Revisar Solscan' }
+                ]
             }
         ];
 
         let whaleProfiles = JSON.parse(localStorage.getItem('cripto_terminal_whales')) || DEFAULT_WHALES;
         let activeWhaleIdx = 0;
+
+        const whalesModal = document.getElementById('whales-modal');
 
         function saveWhales() {
             localStorage.setItem('cripto_terminal_whales', JSON.stringify(whaleProfiles));
@@ -934,19 +942,13 @@
 
         function renderWhalesModal() {
             const tabsEl = document.getElementById('whale-tabs');
-            const modalEl = document.getElementById('whales-modal');
-            if (!tabsEl || !modalEl) return;
-
             tabsEl.innerHTML = '';
             whaleProfiles.forEach((w, idx) => {
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.textContent = w.label;
                 btn.className = idx === activeWhaleIdx ? 'active' : '';
-                btn.addEventListener('click', () => {
-                    activeWhaleIdx = idx;
-                    renderWhalesModal();
-                });
+                btn.onclick = () => { activeWhaleIdx = idx; renderWhalesModal(); };
                 tabsEl.appendChild(btn);
             });
 
@@ -970,26 +972,19 @@
             });
         }
 
-        document.addEventListener('click', (e) => {
-            const openBtn = e.target.closest('#open-whales-btn');
-            if (openBtn) {
-                const modalEl = document.getElementById('whales-modal');
-                if (!modalEl) return;
-                renderWhalesModal();
-                modalEl.classList.add('open');
-                return;
-            }
-            if (e.target.id === 'close-whales-btn' || e.target.id === 'whales-modal') {
-                document.getElementById('whales-modal')?.classList.remove('open');
-            }
+        document.getElementById('open-whales-btn').addEventListener('click', () => {
+            renderWhalesModal();
+            whalesModal.classList.add('open');
         });
+        document.getElementById('close-whales-btn').addEventListener('click', () => whalesModal.classList.remove('open'));
+        whalesModal.addEventListener('click', (e) => { if (e.target === whalesModal) whalesModal.classList.remove('open'); });
 
-        document.getElementById('whale-copy-btn')?.addEventListener('click', async () => {
+        document.getElementById('whale-copy-btn').addEventListener('click', async () => {
             const addr = whaleProfiles[activeWhaleIdx]?.address || '';
             try { await navigator.clipboard.writeText(addr); } catch (_) {}
         });
 
-        document.getElementById('whale-form')?.addEventListener('submit', (e) => {
+        document.getElementById('whale-form').addEventListener('submit', (e) => {
             e.preventDefault();
             const type = document.getElementById('whale-tx-type').value;
             const amount = document.getElementById('whale-tx-amount').value.trim();
@@ -1003,78 +998,276 @@
         });
 
         fetchPrices();
+        };
+
+        window.addCoin = function(id) {
+            if (!watchlist.includes(id)) {
+                watchlist.unshift(id);
+                saveList();
+                fetchPrices();
+            }
+            modal.classList.remove('open');
+        };
+
+        async function searchCoin() {
+            const q = searchInput.value.trim();
+            if (!q) return;
+            searchResults.innerHTML = '<div class="empty-msg">Buscando...</div>';
+            try {
+                const res = await fetch(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`);
+                const data = await res.json();
+                const items = (data.coins || []).slice(0, 8);
+                if (items.length === 0) {
+                    searchResults.innerHTML = '<div class="empty-msg">No se encontraron resultados.</div>';
+                    return;
+                }
+                searchResults.innerHTML = '';
+                items.forEach(coin => {
+                    const already = watchlist.includes(coin.id);
+                    const div = document.createElement('div');
+                    div.className = 'result-item';
+                    div.innerHTML = `
+                        <span><strong>${coin.symbol.toUpperCase()}</strong> <span class="name">${coin.name}</span></span>
+                        <button class="${already ? '' : 'primary'}" ${already ? 'disabled' : `onclick="addCoin('${coin.id}')"`}>
+                            ${already ? 'Activa' : '+ Agregar'}
+                        </button>
+                    `;
+                    searchResults.appendChild(div);
+                });
+            } catch (e) {
+                searchResults.innerHTML = '<div class="empty-msg">Error al conectar con la API.</div>';
+            }
+        }
+
+        function openHistory(id, symbol, name) {
+            currentHistoryCoin = { id, symbol, name };
+            historyTitle.textContent = `>_ ${symbol.toUpperCase()} // ${name}`;
+            const savedPos = positions[id];
+            const marketCoin = latestMarketData.find(c => c.id === id);
+            const fallbackEntry = (savedPos && savedPos.buyPrice > 0)
+                ? savedPos.buyPrice
+                : (marketCoin && marketCoin.current_price > 0 ? marketCoin.current_price : '');
+            document.getElementById('calc-entry').value = fallbackEntry === ''
+                ? ''
+                : (fallbackEntry < 1 ? fallbackEntry.toFixed(5) : fallbackEntry.toFixed(2));
+            updateProjectionCalc();
+            historyModal.classList.add('open');
+            loadHistory(currentDays);
+        }
+
+        async function loadHistory(days) {
+            if (!currentHistoryCoin) return;
+            currentDays = days;
+
+            document.querySelectorAll('.tf-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.days === String(days));
+            });
+
+            statMin.textContent = '--';
+            statMax.textContent = '--';
+            statChange.textContent = '--';
+            statChange.className = '';
+            chartTooltip.textContent = 'cargando historial...';
+            clearCanvas();
+
+            try {
+                const url = `https://api.coingecko.com/api/v3/coins/${currentHistoryCoin.id}/market_chart?vs_currency=usd&days=${days}`;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('API limit');
+                const data = await res.json();
+                chartPoints = data.prices || [];
+                if (chartPoints.length < 2) {
+                    chartTooltip.textContent = 'sin suficientes datos.';
+                    return;
+                }
+
+                const prices = chartPoints.map(p => p[1]);
+                const min = Math.min(...prices);
+                const max = Math.max(...prices);
+                const first = prices[0];
+                const last = prices[prices.length - 1];
+                const pct = first > 0 ? ((last - first) / first) * 100 : 0;
+                const isUp = pct >= 0;
+
+                statMin.textContent = formatPrice(min);
+                statMax.textContent = formatPrice(max);
+                statChange.textContent = `${isUp ? '+' : ''}${pct.toFixed(2)}%`;
+                statChange.className = isUp ? 'up' : 'down';
+                chartTooltip.textContent = 'pasa el cursor sobre la línea';
+
+                drawChart(chartPoints, min, max, isUp);
+
+                const entryInput = document.getElementById('calc-entry');
+                const targetInput = document.getElementById('calc-target');
+                const savedPos = positions[currentHistoryCoin.id];
+                const defaultEntry = (savedPos && savedPos.buyPrice > 0) ? savedPos.buyPrice : last;
+                entryInput.value = defaultEntry < 1 ? defaultEntry.toFixed(5) : defaultEntry.toFixed(2);
+                targetInput.value = max < 1 ? max.toFixed(5) : max.toFixed(2);
+                updateProjectionCalc();
+            } catch (e) {
+                chartTooltip.textContent = 'límite de API temporal · puedes escribir los precios en la calculadora';
+                updateProjectionCalc();
+            }
+        }
+
+        function clearCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * window.devicePixelRatio;
+            canvas.height = rect.height * window.devicePixelRatio;
+            ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+            ctx.clearRect(0, 0, rect.width, rect.height);
+        }
+
+        function drawChart(points, min, max, isUp, hoverIndex = -1) {
+            clearCanvas();
+            const w = canvas.getBoundingClientRect().width;
+            const h = canvas.getBoundingClientRect().height;
+            const padX = 14;
+            const padTop = 32;
+            const padBottom = 16;
+            const range = max - min || 1;
+            const color = isUp ? '#00ff88' : '#ff4757';
+
+            ctx.strokeStyle = '#1b1b1b';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < 4; i++) {
+                const y = padTop + ((h - padTop - padBottom) / 3) * i;
+                ctx.beginPath();
+                ctx.moveTo(padX, y);
+                ctx.lineTo(w - padX, y);
+                ctx.stroke();
+            }
+
+            const baseY = h - padBottom - ((points[0][1] - min) / range) * (h - padTop - padBottom);
+            ctx.save();
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = '#555555';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(padX, baseY);
+            ctx.lineTo(w - padX, baseY);
+            ctx.stroke();
+            ctx.restore();
+
+            const grad = ctx.createLinearGradient(0, padTop, 0, h - padBottom);
+            grad.addColorStop(0, isUp ? 'rgba(0, 255, 136, 0.22)' : 'rgba(255, 71, 87, 0.24)');
+            grad.addColorStop(1, 'rgba(7, 7, 7, 0.0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            points.forEach((pt, idx) => {
+                const x = padX + (idx / (points.length - 1)) * (w - padX * 2);
+                const y = h - padBottom - ((pt[1] - min) / range) * (h - padTop - padBottom);
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.lineTo(w - padX, h - padBottom);
+            ctx.lineTo(padX, h - padBottom);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            points.forEach((pt, idx) => {
+                const x = padX + (idx / (points.length - 1)) * (w - padX * 2);
+                const y = h - padBottom - ((pt[1] - min) / range) * (h - padTop - padBottom);
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+
+            if (hoverIndex >= 0 && hoverIndex < points.length) {
+                const pt = points[hoverIndex];
+                const x = padX + (hoverIndex / (points.length - 1)) * (w - padX * 2);
+                const y = h - padBottom - ((pt[1] - min) / range) * (h - padTop - padBottom);
+
+                ctx.strokeStyle = '#444444';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(x, padTop);
+                ctx.lineTo(x, h - padBottom);
+                ctx.stroke();
+
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (chartPoints.length < 2) return;
+            const rect = canvas.getBoundingClientRect();
+            const padX = 14;
+            const relX = Math.max(0, Math.min(1, (e.clientX - rect.left - padX) / (rect.width - padX * 2)));
+            const idx = Math.round(relX * (chartPoints.length - 1));
+            const [ts, price] = chartPoints[idx];
+            const date = new Date(ts);
+            const dateStr = currentDays === '1'
+                ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                : date.toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
+            chartTooltip.textContent = `${dateStr} · ${formatPrice(price)}`;
+
+            const prices = chartPoints.map(p => p[1]);
+            const min = Math.min(...prices);
+            const max = Math.max(...prices);
+            drawChart(chartPoints, min, max, prices[prices.length - 1] >= prices[0], idx);
+        });
+
+        function updateProjectionCalc() {
+            const invest = parseNum(document.getElementById('calc-invest').value);
+            const entry = parseNum(document.getElementById('calc-entry').value);
+            const target = parseNum(document.getElementById('calc-target').value);
+
+            const coinsEl = document.getElementById('calc-coins');
+            const valEl = document.getElementById('calc-value');
+            const profitEl = document.getElementById('calc-profit');
+
+            if (invest <= 0 || entry <= 0 || target <= 0) {
+                coinsEl.textContent = '--';
+                valEl.textContent = '--';
+                profitEl.textContent = '--';
+                profitEl.className = '';
+                return;
+            }
+
+            const coins = invest / entry;
+            const futureVal = coins * target;
+            const profit = futureVal - invest;
+            const pct = (profit / invest) * 100;
+            const mult = futureVal / invest;
+
+            coinsEl.textContent = coins < 1 ? coins.toFixed(4) : coins.toLocaleString('en-US', { maximumFractionDigits: 2 });
+            valEl.textContent = formatPrice(futureVal);
+            profitEl.textContent = `${formatSignedUsd(profit)} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}% · ${mult.toFixed(2)}x)`;
+            profitEl.className = profit > 0 ? 'up' : profit < 0 ? 'down' : '';
+        }
+
+        ['calc-invest', 'calc-entry', 'calc-target'].forEach(id => {
+            const el = document.getElementById(id);
+            el.addEventListener('input', updateProjectionCalc);
+            el.addEventListener('change', updateProjectionCalc);
+        });
+
+        document.querySelectorAll('.tf-btn').forEach(btn => {
+            btn.addEventListener('click', () => loadHistory(btn.dataset.days));
+        });
+
+        document.getElementById('open-modal-btn').addEventListener('click', () => {
+            modal.classList.add('open');
+            searchInput.focus();
+        });
+        document.getElementById('close-modal-btn').addEventListener('click', () => modal.classList.remove('open'));
+        document.getElementById('close-history-btn').addEventListener('click', () => historyModal.classList.remove('open'));
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('open'); });
+        historyModal.addEventListener('click', (e) => { if (e.target === historyModal) historyModal.classList.remove('open'); });
+
+        document.getElementById('search-btn').addEventListener('click', searchCoin);
+        searchInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') searchCoin(); });
+        document.getElementById('refresh-btn').addEventListener('click', fetchPrices);
+
+        fetchPrices();
         setInterval(fetchPrices, 60000);
     </script>
-
-<script>
-(() => {
-  const DEFAULT_WHALES = [
-    { id:'eth-cex', label:'ETH #1 · CEX Flow', chain:'Ethereum', role:'Hot / Custody Watch', address:'0x28C6c06298d514Db089934071355E5743bf21d60', explorer:'https://etherscan.io/address/0x28C6c06298d514Db089934071355E5743bf21d60', balance:'Referencia manual', bias:'Neutral', txs:[{date:'Hoy',type:'TRANSFER',amount:'Verificar en vivo',note:'Abrir explorador'}] },
-    { id:'btc-cold', label:'BTC #1 · Vault', chain:'Bitcoin', role:'Cold / Treasury', address:'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh', explorer:'https://mempool.space/', balance:'Referencia manual', bias:'Acumulación', txs:[{date:'7d',type:'OUT CEX',amount:'Contrastar UTXO',note:'Revisar mempool'}] },
-    { id:'sol-fund', label:'SOL #1 · Staking', chain:'Solana', role:'Validator / Fund', address:'9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM', explorer:'https://solscan.io/', balance:'Referencia manual', bias:'Distribución', txs:[{date:'7d',type:'IN CEX',amount:'Contrastar flujo',note:'Revisar Solscan'}] }
-  ];
-  let profiles = JSON.parse(localStorage.getItem('cripto_terminal_whales') || 'null') || DEFAULT_WHALES;
-  let activeIdx = 0;
-
-  function render() {
-    const tabs = document.getElementById('whale-tabs');
-    const modal = document.getElementById('whales-modal');
-    if (!tabs || !modal) return;
-    tabs.innerHTML = '';
-    profiles.forEach((w, i) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = w.label;
-      b.className = i === activeIdx ? 'active' : '';
-      b.onclick = () => { activeIdx = i; render(); };
-      tabs.appendChild(b);
-    });
-    const w = profiles[activeIdx] || profiles[0];
-    document.getElementById('whale-addr-text').textContent = w.address;
-    document.getElementById('whale-explorer-link').href = w.explorer;
-    document.getElementById('whale-role').textContent = `${w.chain} · ${w.role}`;
-    document.getElementById('whale-bal').textContent = w.balance;
-    const bias = document.getElementById('whale-bias');
-    bias.textContent = w.bias;
-    bias.className = w.bias === 'Acumulación' ? 'up' : w.bias === 'Distribución' ? 'down' : '';
-    const body = document.getElementById('whale-tx-body');
-    body.innerHTML = '';
-    (w.txs || []).forEach(tx => {
-      const tr = document.createElement('tr');
-      const cls = tx.type === 'OUT CEX' ? 'up' : tx.type === 'IN CEX' ? 'down' : '';
-      tr.innerHTML = `<td>${tx.date}</td><td class="${cls}">${tx.type}</td><td>${tx.amount}</td><td>${tx.note || '--'}</td>`;
-      body.appendChild(tr);
-    });
-  }
-
-  window.addEventListener('click', (e) => {
-    if (e.target.closest('#open-whales-btn')) {
-      const m = document.getElementById('whales-modal');
-      if (!m) return;
-      render();
-      m.style.display = 'flex';
-      m.classList.add('open');
-    } else if (e.target.id === 'close-whales-btn' || e.target.id === 'whales-modal') {
-      const m = document.getElementById('whales-modal');
-      if (m) { m.classList.remove('open'); m.style.display = ''; }
-    }
-  }, true);
-
-  window.addEventListener('submit', (e) => {
-    if (e.target.id !== 'whale-form') return;
-    e.preventDefault();
-    const type = document.getElementById('whale-tx-type').value;
-    const amount = document.getElementById('whale-tx-amount').value.trim();
-    const note = document.getElementById('whale-tx-note').value.trim();
-    if (!amount) return;
-    const w = profiles[activeIdx];
-    w.txs = [{ date: new Date().toLocaleDateString([], { month:'short', day:'numeric' }), type, amount, note }, ...(w.txs || [])].slice(0, 20);
-    localStorage.setItem('cripto_terminal_whales', JSON.stringify(profiles));
-    e.target.reset();
-    render();
-  }, true);
-})();
-</script>
-
 </body>
 </html>
