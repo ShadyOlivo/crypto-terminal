@@ -1055,16 +1055,39 @@
     <div class="modal-backdrop" id="whales-modal">
         <div class="modal wide">
             <div class="modal-header">
-                <span>&gt;_ ballenas // cuentas vigiladas</span>
+                <span>&gt;_ ballenas // por moneda y billetera</span>
                 <button type="button" id="close-whales-btn">[X]</button>
             </div>
-            <div class="whale-tabs" id="whale-tabs" style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.85rem;"></div>
-            <div id="whale-addr-text" style="font-size:0.74rem;color:var(--muted);margin-bottom:0.6rem;">--</div>
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;margin-bottom:0.85rem;font-size:0.78rem;">
-                <div><span style="color:var(--muted);">Red:</span> <span id="whale-role">--</span></div>
-                <div><span style="color:var(--muted);">Balance:</span> <span id="whale-bal">--</span></div>
-                <div><span style="color:var(--muted);">Sesgo 7d:</span> <span id="whale-bias">--</span></div>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;margin-bottom:0.75rem;">
+                <label style="font-size:0.75rem;color:var(--muted);">Moneda:
+                    <select id="whale-coin-select" style="margin-left:0.35rem;background:var(--surface);color:var(--text);border:1px solid var(--border-bright);padding:0.35rem 0.5rem;">
+                        <option value="BTC">Bitcoin (BTC)</option>
+                        <option value="ETH">Ethereum (ETH)</option>
+                        <option value="SOL">Solana (SOL)</option>
+                    </select>
+                </label>
+                <div id="whale-wallet-tabs" style="display:flex;gap:0.4rem;flex-wrap:wrap;"></div>
             </div>
+            <div style="display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.65rem;font-size:0.74rem;color:var(--muted);">
+                <span id="whale-wallet-meta">--</span>
+                <a id="whale-live-link" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+                    <button type="button">Ver movimientos en vivo ↗</button>
+                </a>
+            </div>
+            <table style="width:100%;border-collapse:collapse;font-size:0.76rem;margin-bottom:0.75rem;">
+                <thead>
+                    <tr>
+                        <th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Fecha</th>
+                        <th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Dirección</th>
+                        <th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Tipo</th>
+                        <th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Monto</th>
+                    </tr>
+                </thead>
+                <tbody id="whale-moves-body"></tbody>
+            </table>
+            <div id="whale-feed-status" style="font-size:0.72rem;color:var(--muted);"></div>
+        </div>
+    </div>
             <table style="width:100%;border-collapse:collapse;font-size:0.76rem;margin-bottom:0.9rem;">
                 <thead><tr><th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Fecha</th><th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Tipo</th><th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Monto</th><th style="text-align:left;border-bottom:1px solid var(--border);padding:0.4rem;">Nota</th></tr></thead>
                 <tbody id="whale-tx-body"></tbody>
@@ -1082,58 +1105,120 @@
 
 <script>
 (() => {
-  const DEFAULT_WHALES = [
-    { label:'ETH #1', chain:'Ethereum', address:'0x28C6c06298d514Db089934071355E5743bf21d60', balance:'Ref manual', bias:'Neutral', txs:[{date:'Hoy',type:'TRANSFER',amount:'Verificar',note:'Etherscan'}] },
-    { label:'BTC #1', chain:'Bitcoin', address:'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh', balance:'Ref manual', bias:'Acumulación', txs:[{date:'7d',type:'OUT CEX',amount:'Verificar',note:'Mempool'}] },
-    { label:'SOL #1', chain:'Solana', address:'9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM', balance:'Ref manual', bias:'Distribución', txs:[{date:'7d',type:'IN CEX',amount:'Verificar',note:'Solscan'}] }
-  ];
-  let profiles = JSON.parse(localStorage.getItem('cripto_terminal_whales') || 'null') || DEFAULT_WHALES;
-  let activeIdx = 0;
-  function render() {
-    const tabs = document.getElementById('whale-tabs');
-    if (!tabs) return;
-    tabs.innerHTML = '';
-    profiles.forEach((w, i) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = w.label;
-      if (i === activeIdx) b.classList.add('active');
-      b.onclick = () => { activeIdx = i; render(); };
-      tabs.appendChild(b);
-    });
-    const w = profiles[activeIdx] || profiles[0];
-    document.getElementById('whale-addr-text').textContent = w.address;
-    document.getElementById('whale-role').textContent = w.chain;
-    document.getElementById('whale-bal').textContent = w.balance;
-    document.getElementById('whale-bias').textContent = w.bias;
-    const body = document.getElementById('whale-tx-body');
-    body.innerHTML = '';
-    (w.txs || []).forEach(tx => {
-      const tr = document.createElement('tr');
-      tr.innerHTML = `<td style="padding:0.35rem;">${tx.date}</td><td style="padding:0.35rem;">${tx.type}</td><td style="padding:0.35rem;">${tx.amount}</td><td style="padding:0.35rem;">${tx.note || '--'}</td>`;
-      body.appendChild(tr);
-    });
+  // Catálogo inicial por moneda (sustituye/amplía con direcciones verificadas en tu explorador)
+  const WHALE_BOOK = {
+    BTC: [
+      {
+        name: 'Custodia / Reserva pública #1',
+        tag: 'Verificar etiqueta en Arkham/Mempool',
+        address: '34xp4vRoCGJym3xR7yCVPFHoCNxv4Twseo',
+        explorer: 'https://mempool.space/address/34xp4vRoCGJym3xR7yCVPFHoCNxv4Twseo',
+        apiTx: 'https://mempool.space/api/address/34xp4vRoCGJym3xR7yCVPFHoCNxv4Twseo/txs'
+      },
+      {
+        name: 'Reserva pública #2',
+        tag: 'Verificar etiqueta en Arkham/Mempool',
+        address: 'bc1qgdjqv0av3q56jvd82tkdjpy7gdp9ut8tlqm2de',
+        explorer: 'https://mempool.space/address/bc1qgdjqv0av3q56jvd82tkdjpy7gdp9ut8tlqm2de',
+        apiTx: 'https://mempool.space/api/address/bc1qgdjqv0av3q56jvd82tkdjpy7gdp9ut8tlqm2de/txs'
+      }
+    ],
+    ETH: [
+      {
+        name: 'Binance 14 (Hot/Operativa)',
+        tag: 'Exchange (flujo agregado)',
+        address: '0x28C6c06298d514Db089934071355E5743bf21d60',
+        explorer: 'https://etherscan.io/address/0x28C6c06298d514Db089934071355E5743bf21d60',
+        apiTx: null
+      }
+    ],
+    SOL: [
+      {
+        name: 'Cuenta vigilada SOL #1',
+        tag: 'Confirmar etiqueta en Solscan',
+        address: '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM',
+        explorer: 'https://solscan.io/account/9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM',
+        apiTx: null
+      }
+    ]
+  };
+
+  let coin = 'BTC';
+  let walletIdx = 0;
+
+  async function loadMoves(wallet) {
+    const body = document.getElementById('whale-moves-body');
+    const status = document.getElementById('whale-feed-status');
+    if (!body || !status) return;
+    body.innerHTML = '<tr><td colspan="4" style="padding:0.5rem;color:var(--muted);">Cargando...</td></tr>';
+    status.textContent = '';
+
+    if (!wallet.apiTx) {
+      body.innerHTML = '<tr><td colspan="4" style="padding:0.5rem;">Sin feed directo en navegador para esta red; usa "Ver movimientos en vivo".</td></tr>';
+      return;
+    }
+
+    try {
+      const res = await fetch(wallet.apiTx);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const txs = await res.json();
+      const rows = (txs || []).slice(0, 8).map(tx => {
+        const outSats = (tx.vout || []).reduce((acc, o) => acc + (o.scriptpubkey_address === wallet.address ? (o.value || 0) : 0), 0);
+        const inSats = (tx.vin || []).reduce((acc, i) => acc + (i.prevout?.scriptpubkey_address === wallet.address ? (i.prevout?.value || 0) : 0), 0);
+        const netBtc = (outSats - inSats) / 1e8;
+        const tipo = netBtc > 0 ? 'ENTRADA (recibió)' : netBtc < 0 ? 'SALIDA (envió)' : 'INTERNA';
+        const fecha = tx.status?.block_time ? new Date(tx.status.block_time * 1000).toLocaleDateString() : 'Pendiente';
+        return `<tr><td style="padding:0.35rem;">${fecha}</td><td style="padding:0.35rem;font-family:monospace;">${tx.txid.slice(0,10)}…</td><td style="padding:0.35rem;">${tipo}</td><td style="padding:0.35rem;">${Math.abs(netBtc).toFixed(4)} BTC</td></tr>`;
+      });
+      body.innerHTML = rows.join('') || '<tr><td colspan="4" style="padding:0.5rem;">Sin transacciones recientes.</td></tr>';
+      status.textContent = 'Fuente: mempool.space (últimas confirmadas/pendientes).';
+    } catch (err) {
+      body.innerHTML = '<tr><td colspan="4" style="padding:0.5rem;">No se pudo leer el feed en vivo (red/CORS/límite). Abre el explorador.</td></tr>';
+      status.textContent = 'Detalle: ' + err.message;
+    }
   }
+
+  function renderWhaleBook() {
+    const sel = document.getElementById('whale-coin-select');
+    const tabs = document.getElementById('whale-wallet-tabs');
+    if (!sel || !tabs) return;
+    sel.value = coin;
+
+    const list = WHALE_BOOK[coin] || [];
+    if (walletIdx >= list.length) walletIdx = 0;
+
+    tabs.innerHTML = '';
+    list.forEach((w, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = w.name;
+      if (i === walletIdx) btn.classList.add('active');
+      btn.onclick = () => { walletIdx = i; renderWhaleBook(); };
+      tabs.appendChild(btn);
+    });
+
+    const w = list[walletIdx];
+    if (!w) return;
+    document.getElementById('whale-wallet-meta').textContent = `${w.tag} · ${w.address}`;
+    document.getElementById('whale-live-link').href = w.explorer;
+    loadMoves(w);
+  }
+
+  document.addEventListener('change', (e) => {
+    if (e.target?.id === 'whale-coin-select') {
+      coin = e.target.value;
+      walletIdx = 0;
+      renderWhaleBook();
+    }
+  });
+
   document.addEventListener('click', (e) => {
     if (e.target.closest('#open-whales-btn')) {
-      render();
+      renderWhaleBook();
       document.getElementById('whales-modal')?.classList.add('open');
     } else if (e.target.id === 'close-whales-btn' || e.target.id === 'whales-modal') {
       document.getElementById('whales-modal')?.classList.remove('open');
     }
-  });
-  document.addEventListener('submit', (e) => {
-    if (e.target.id !== 'whale-form') return;
-    e.preventDefault();
-    const type = document.getElementById('whale-tx-type').value;
-    const amount = document.getElementById('whale-tx-amount').value.trim();
-    const note = document.getElementById('whale-tx-note').value.trim();
-    if (!amount) return;
-    const w = profiles[activeIdx];
-    w.txs = [{ date: new Date().toLocaleDateString([], { month:'short', day:'numeric' }), type, amount, note }, ...(w.txs || [])].slice(0, 20);
-    localStorage.setItem('cripto_terminal_whales', JSON.stringify(profiles));
-    e.target.reset();
-    render();
   });
 })();
 </script>
