@@ -358,6 +358,76 @@
             pointer-events: none;
         }
 
+        .whale-tabs {
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.85rem;
+        }
+
+        .whale-meta {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            padding: 0.65rem 0.8rem;
+            margin-bottom: 0.85rem;
+            font-size: 0.78rem;
+        }
+
+        .whale-addr-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.75rem;
+            font-size: 0.74rem;
+            color: var(--muted);
+        }
+
+        .whale-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.76rem;
+            margin-bottom: 0.9rem;
+        }
+
+        .whale-table th, .whale-table td {
+            border-bottom: 1px solid var(--border);
+            padding: 0.5rem 0.4rem;
+            text-align: left;
+        }
+
+        .whale-table th {
+            color: var(--muted);
+            font-size: 0.66rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .whale-form {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1.2fr auto;
+            gap: 0.45rem;
+            align-items: center;
+        }
+
+        .whale-form select, .whale-form input {
+            background: var(--surface);
+            border: 1px solid var(--border-bright);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 0.76rem;
+            padding: 0.42rem 0.5rem;
+            outline: none;
+        }
+
+        @media (max-width: 720px) {
+            .whale-meta, .whale-form { grid-template-columns: 1fr; }
+        }
+
         .calc-box {
             margin-top: 0.9rem;
             border: 1px solid var(--border);
@@ -455,6 +525,7 @@
             <div class="header-actions">
                 <span id="status-text">sync: iniciando...</span>
                 <button id="refresh-btn">[↻] Sync</button>
+                <button id="open-whales-btn">[◎] Ballenas</button>
                 <button class="primary" id="open-modal-btn">[+] Moneda</button>
             </div>
         </header>
@@ -574,6 +645,46 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <div class="modal-backdrop" id="whales-modal">
+        <div class="modal wide">
+            <div class="modal-header">
+                <span>&gt;_ ballenas // cuentas vigiladas</span>
+                <button id="close-whales-btn">[X]</button>
+            </div>
+            <div class="whale-tabs" id="whale-tabs"></div>
+            <div class="whale-addr-bar">
+                <span id="whale-addr-text">--</span>
+                <div style="display:flex;gap:0.4rem;">
+                    <button id="whale-copy-btn">Copiar dir</button>
+                    <a id="whale-explorer-link" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+                        <button type="button">Explorador ↗</button>
+                    </a>
+                </div>
+            </div>
+            <div class="whale-meta">
+                <div><div class="stat-label">Red / Rol</div><div id="whale-role">--</div></div>
+                <div><div class="stat-label">Balance ref</div><div id="whale-bal">--</div></div>
+                <div class="right"><div class="stat-label">Sesgo 7d</div><div id="whale-bias">--</div></div>
+            </div>
+            <table class="whale-table">
+                <thead>
+                    <tr><th>Fecha</th><th>Tipo</th><th>Monto</th><th>Nota / Tx</th></tr>
+                </thead>
+                <tbody id="whale-tx-body"></tbody>
+            </table>
+            <form class="whale-form" id="whale-form">
+                <select id="whale-tx-type">
+                    <option value="IN CEX">IN CEX</option>
+                    <option value="OUT CEX">OUT CEX</option>
+                    <option value="TRANSFER">TRANSFER</option>
+                </select>
+                <input id="whale-tx-amount" type="text" placeholder="Ej: +1,250 ETH" required>
+                <input id="whale-tx-note" type="text" placeholder="Hash corto o nota">
+                <button class="primary" type="submit">+ Log</button>
+            </form>
         </div>
     </div>
 
@@ -778,7 +889,115 @@
             delete positions[id];
             saveList();
             savePortfolio();
-            fetchPrices();
+            const DEFAULT_WHALES = [
+            {
+                id: 'eth-cex',
+                label: 'ETH #1 · CEX Flow',
+                chain: 'Ethereum',
+                role: 'Hot / Custody Watch',
+                address: '0x28C6c06298d514Db089934071355E5743bf21d60',
+                explorer: 'https://etherscan.io/address/0x28C6c06298d514Db089934071355E5743bf21d60',
+                balance: 'Referencia manual',
+                bias: 'Neutral',
+                txs: [
+                    { date: 'Hoy', type: 'TRANSFER', amount: 'Verificar en vivo', note: 'Abrir explorador' }
+                ]
+            },
+            {
+                id: 'btc-cold',
+                label: 'BTC #1 · Vault',
+                chain: 'Bitcoin',
+                role: 'Cold / Treasury',
+                address: 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh',
+                explorer: 'https://mempool.space/',
+                balance: 'Referencia manual',
+                bias: 'Acumulación',
+                txs: [
+                    { date: '7d', type: 'OUT CEX', amount: 'Contrastar UTXO', note: 'Revisar mempool' }
+                ]
+            },
+            {
+                id: 'sol-fund',
+                label: 'SOL #1 · Staking',
+                chain: 'Solana',
+                role: 'Validator / Fund',
+                address: '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM',
+                explorer: 'https://solscan.io/',
+                balance: 'Referencia manual',
+                bias: 'Distribución',
+                txs: [
+                    { date: '7d', type: 'IN CEX', amount: 'Contrastar flujo', note: 'Revisar Solscan' }
+                ]
+            }
+        ];
+
+        let whaleProfiles = JSON.parse(localStorage.getItem('cripto_terminal_whales')) || DEFAULT_WHALES;
+        let activeWhaleIdx = 0;
+
+        const whalesModal = document.getElementById('whales-modal');
+
+        function saveWhales() {
+            localStorage.setItem('cripto_terminal_whales', JSON.stringify(whaleProfiles));
+        }
+
+        function renderWhalesModal() {
+            const tabsEl = document.getElementById('whale-tabs');
+            tabsEl.innerHTML = '';
+            whaleProfiles.forEach((w, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = w.label;
+                btn.className = idx === activeWhaleIdx ? 'active' : '';
+                btn.onclick = () => { activeWhaleIdx = idx; renderWhalesModal(); };
+                tabsEl.appendChild(btn);
+            });
+
+            const w = whaleProfiles[activeWhaleIdx] || whaleProfiles[0];
+            document.getElementById('whale-addr-text').textContent = w.address;
+            document.getElementById('whale-explorer-link').href = w.explorer;
+            document.getElementById('whale-role').textContent = `${w.chain} · ${w.role}`;
+            document.getElementById('whale-bal').textContent = w.balance;
+
+            const biasEl = document.getElementById('whale-bias');
+            biasEl.textContent = w.bias;
+            biasEl.className = w.bias === 'Acumulación' ? 'up' : w.bias === 'Distribución' ? 'down' : '';
+
+            const body = document.getElementById('whale-tx-body');
+            body.innerHTML = '';
+            (w.txs || []).forEach(tx => {
+                const tr = document.createElement('tr');
+                const cls = tx.type === 'OUT CEX' ? 'up' : tx.type === 'IN CEX' ? 'down' : '';
+                tr.innerHTML = `<td>${tx.date}</td><td class="${cls}">${tx.type}</td><td>${tx.amount}</td><td>${tx.note || '--'}</td>`;
+                body.appendChild(tr);
+            });
+        }
+
+        document.getElementById('open-whales-btn').addEventListener('click', () => {
+            renderWhalesModal();
+            whalesModal.classList.add('open');
+        });
+        document.getElementById('close-whales-btn').addEventListener('click', () => whalesModal.classList.remove('open'));
+        whalesModal.addEventListener('click', (e) => { if (e.target === whalesModal) whalesModal.classList.remove('open'); });
+
+        document.getElementById('whale-copy-btn').addEventListener('click', async () => {
+            const addr = whaleProfiles[activeWhaleIdx]?.address || '';
+            try { await navigator.clipboard.writeText(addr); } catch (_) {}
+        });
+
+        document.getElementById('whale-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const type = document.getElementById('whale-tx-type').value;
+            const amount = document.getElementById('whale-tx-amount').value.trim();
+            const note = document.getElementById('whale-tx-note').value.trim();
+            if (!amount) return;
+            const w = whaleProfiles[activeWhaleIdx];
+            w.txs = [{ date: new Date().toLocaleDateString([], { month: 'short', day: 'numeric' }), type, amount, note }, ...(w.txs || [])].slice(0, 20);
+            saveWhales();
+            e.target.reset();
+            renderWhalesModal();
+        });
+
+        fetchPrices();
         };
 
         window.addCoin = function(id) {
