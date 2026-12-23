@@ -103,7 +103,6 @@
             background: rgba(0, 255, 136, 0.08);
         }
 
-        /* Resumen portafolio */
         .portfolio-bar {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
@@ -130,7 +129,6 @@
             margin-top: 0.15rem;
         }
 
-        /* Tabla minimalista tipo CLI */
         .table-header,
         .coin-row {
             display: grid;
@@ -230,7 +228,6 @@
             background: transparent;
         }
 
-        /* Modales */
         .modal-backdrop {
             display: none;
             position: fixed;
@@ -252,6 +249,8 @@
             background: var(--bg);
             border: 1px solid var(--border-bright);
             padding: 1.25rem;
+            max-height: 92vh;
+            overflow-y: auto;
         }
 
         .modal.wide {
@@ -350,6 +349,15 @@
             display: block;
         }
 
+        #chart-tooltip {
+            position: absolute;
+            top: 8px;
+            left: 10px;
+            font-size: 0.72rem;
+            color: var(--muted);
+            pointer-events: none;
+        }
+
         .calc-box {
             margin-top: 0.9rem;
             border: 1px solid var(--border);
@@ -405,19 +413,6 @@
             font-size: 0.78rem;
         }
 
-        @media (max-width: 640px) {
-            .calc-grid, .calc-out { grid-template-columns: 1fr; }
-        }
-
-        #chart-tooltip {
-            position: absolute;
-            top: 8px;
-            left: 10px;
-            font-size: 0.72rem;
-            color: var(--muted);
-            pointer-events: none;
-        }
-
         .empty-msg {
             color: var(--muted);
             padding: 1.5rem 0.5rem;
@@ -443,6 +438,10 @@
                 padding: 0.75rem 0.4rem;
             }
             .chart-wrap { height: 260px; }
+        }
+
+        @media (max-width: 640px) {
+            .calc-grid, .calc-out { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -614,6 +613,11 @@
         const canvas = document.getElementById('history-canvas');
         const ctx = canvas.getContext('2d');
 
+        function parseNum(raw) {
+            const n = parseFloat(String(raw ?? '').replace(',', '.').trim());
+            return Number.isFinite(n) && n >= 0 ? n : 0;
+        }
+
         function formatPrice(val) {
             if (!Number.isFinite(val)) return '--';
             if (val < 1) return `$${val.toFixed(5)}`;
@@ -682,11 +686,11 @@
         }
 
         window.updatePosition = function(id, field, rawVal) {
-            const parsed = parseFloat(String(rawVal).replace(',', '.'));
+            const parsed = parseNum(rawVal);
             const current = positions[id] || { qty: 0, buyPrice: 0 };
             positions[id] = {
-                qty: field === 'qty' ? (Number.isFinite(parsed) && parsed >= 0 ? parsed : 0) : current.qty,
-                buyPrice: field === 'buyPrice' ? (Number.isFinite(parsed) && parsed >= 0 ? parsed : 0) : current.buyPrice
+                qty: field === 'qty' ? parsed : current.qty,
+                buyPrice: field === 'buyPrice' ? parsed : current.buyPrice
             };
             savePortfolio();
             renderList(latestMarketData);
@@ -774,40 +778,7 @@
             delete positions[id];
             saveList();
             savePortfolio();
-            function updateProjectionCalc() {
-            const invest = parseFloat(document.getElementById('calc-invest').value) || 0;
-            const entry = parseFloat(document.getElementById('calc-entry').value) || 0;
-            const target = parseFloat(document.getElementById('calc-target').value) || 0;
-
-            const coinsEl = document.getElementById('calc-coins');
-            const valEl = document.getElementById('calc-value');
-            const profitEl = document.getElementById('calc-profit');
-
-            if (invest <= 0 || entry <= 0 || target <= 0) {
-                coinsEl.textContent = '--';
-                valEl.textContent = '--';
-                profitEl.textContent = '--';
-                profitEl.className = '';
-                return;
-            }
-
-            const coins = invest / entry;
-            const futureVal = coins * target;
-            const profit = futureVal - invest;
-            const pct = (profit / invest) * 100;
-            const mult = futureVal / invest;
-
-            coinsEl.textContent = coins < 1 ? coins.toFixed(4) : coins.toLocaleString('en-US', { maximumFractionDigits: 2 });
-            valEl.textContent = formatPrice(futureVal);
-            profitEl.textContent = `${formatSignedUsd(profit)} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}% · ${mult.toFixed(2)}x)`;
-            profitEl.className = profit > 0 ? 'up' : profit < 0 ? 'down' : '';
-        }
-
-        ['calc-invest', 'calc-entry', 'calc-target'].forEach(id => {
-            document.getElementById(id).addEventListener('input', updateProjectionCalc);
-        });
-
-        fetchPrices();
+            fetchPrices();
         };
 
         window.addCoin = function(id) {
@@ -852,6 +823,15 @@
         function openHistory(id, symbol, name) {
             currentHistoryCoin = { id, symbol, name };
             historyTitle.textContent = `>_ ${symbol.toUpperCase()} // ${name}`;
+            const savedPos = positions[id];
+            const marketCoin = latestMarketData.find(c => c.id === id);
+            const fallbackEntry = (savedPos && savedPos.buyPrice > 0)
+                ? savedPos.buyPrice
+                : (marketCoin && marketCoin.current_price > 0 ? marketCoin.current_price : '');
+            document.getElementById('calc-entry').value = fallbackEntry === ''
+                ? ''
+                : (fallbackEntry < 1 ? fallbackEntry.toFixed(5) : fallbackEntry.toFixed(2));
+            updateProjectionCalc();
             historyModal.classList.add('open');
             loadHistory(currentDays);
         }
@@ -906,7 +886,8 @@
                 targetInput.value = max < 1 ? max.toFixed(5) : max.toFixed(2);
                 updateProjectionCalc();
             } catch (e) {
-                chartTooltip.textContent = 'límite de API temporal · intenta en 1 min';
+                chartTooltip.textContent = 'límite de API temporal · puedes escribir los precios en la calculadora';
+                updateProjectionCalc();
             }
         }
 
@@ -1012,6 +993,41 @@
             const min = Math.min(...prices);
             const max = Math.max(...prices);
             drawChart(chartPoints, min, max, prices[prices.length - 1] >= prices[0], idx);
+        });
+
+        function updateProjectionCalc() {
+            const invest = parseNum(document.getElementById('calc-invest').value);
+            const entry = parseNum(document.getElementById('calc-entry').value);
+            const target = parseNum(document.getElementById('calc-target').value);
+
+            const coinsEl = document.getElementById('calc-coins');
+            const valEl = document.getElementById('calc-value');
+            const profitEl = document.getElementById('calc-profit');
+
+            if (invest <= 0 || entry <= 0 || target <= 0) {
+                coinsEl.textContent = '--';
+                valEl.textContent = '--';
+                profitEl.textContent = '--';
+                profitEl.className = '';
+                return;
+            }
+
+            const coins = invest / entry;
+            const futureVal = coins * target;
+            const profit = futureVal - invest;
+            const pct = (profit / invest) * 100;
+            const mult = futureVal / invest;
+
+            coinsEl.textContent = coins < 1 ? coins.toFixed(4) : coins.toLocaleString('en-US', { maximumFractionDigits: 2 });
+            valEl.textContent = formatPrice(futureVal);
+            profitEl.textContent = `${formatSignedUsd(profit)} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}% · ${mult.toFixed(2)}x)`;
+            profitEl.className = profit > 0 ? 'up' : profit < 0 ? 'down' : '';
+        }
+
+        ['calc-invest', 'calc-entry', 'calc-target'].forEach(id => {
+            const el = document.getElementById(id);
+            el.addEventListener('input', updateProjectionCalc);
+            el.addEventListener('change', updateProjectionCalc);
         });
 
         document.querySelectorAll('.tf-btn').forEach(btn => {
