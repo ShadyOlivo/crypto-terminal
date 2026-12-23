@@ -97,13 +97,11 @@
             background: #1a1a1a;
         }
 
-        button.primary {
+        button.primary,
+        button.active {
             border-color: var(--accent);
             color: var(--accent);
-        }
-
-        button.primary:hover {
-            background: rgba(0, 255, 136, 0.1);
+            background: rgba(0, 255, 136, 0.08);
         }
 
         /* Tabla minimalista tipo CLI */
@@ -122,6 +120,11 @@
             text-transform: uppercase;
             letter-spacing: 0.1em;
             border-bottom: 1px solid var(--border-bright);
+        }
+
+        .coin-row {
+            cursor: pointer;
+            transition: background 0.12s ease;
         }
 
         .coin-row:hover {
@@ -168,12 +171,12 @@
             background: transparent;
         }
 
-        /* Modal interactivo */
+        /* Modales */
         .modal-backdrop {
             display: none;
             position: fixed;
             inset: 0;
-            background: rgba(0, 0, 0, 0.8);
+            background: rgba(0, 0, 0, 0.85);
             justify-content: center;
             align-items: center;
             padding: 1rem;
@@ -192,6 +195,10 @@
             padding: 1.25rem;
         }
 
+        .modal.wide {
+            max-width: 640px;
+        }
+
         .modal-header {
             display: flex;
             justify-content: space-between;
@@ -199,7 +206,7 @@
             border-bottom: 1px solid var(--border);
             padding-bottom: 0.65rem;
             margin-bottom: 1rem;
-            font-size: 0.8rem;
+            font-size: 0.85rem;
             letter-spacing: 0.1em;
             text-transform: uppercase;
         }
@@ -238,6 +245,60 @@
             padding: 0.6rem 0.25rem;
             border-bottom: 1px solid var(--border);
             font-size: 0.8rem;
+        }
+
+        /* Historial y gráfica */
+        .tf-bar {
+            display: flex;
+            gap: 0.4rem;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .tf-btn {
+            padding: 0.3rem 0.65rem;
+            font-size: 0.72rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+            margin-bottom: 0.85rem;
+            border: 1px solid var(--border);
+            padding: 0.6rem 0.75rem;
+            background: var(--surface);
+            font-size: 0.75rem;
+        }
+
+        .stat-label {
+            color: var(--muted);
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .chart-wrap {
+            position: relative;
+            width: 100%;
+            height: 240px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+        }
+
+        #history-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        #chart-tooltip {
+            position: absolute;
+            top: 8px;
+            left: 10px;
+            font-size: 0.72rem;
+            color: var(--muted);
+            pointer-events: none;
         }
 
         .empty-msg {
@@ -280,7 +341,7 @@
         <main id="watchlist"></main>
 
         <footer>
-            <span>data: coingecko api</span>
+            <span>data: coingecko api · clic en moneda para historial</span>
             <span id="count-text">0 assets</span>
         </footer>
     </div>
@@ -302,6 +363,41 @@
         </div>
     </div>
 
+    <!-- Modal para historial de precios -->
+    <div class="modal-backdrop" id="history-modal">
+        <div class="modal wide">
+            <div class="modal-header">
+                <span id="history-title">&gt;_ historial</span>
+                <button id="close-history-btn">[X]</button>
+            </div>
+            <div class="tf-bar" id="tf-bar">
+                <button class="tf-btn active" data-days="1">24H</button>
+                <button class="tf-btn" data-days="7">7D</button>
+                <button class="tf-btn" data-days="30">30D</button>
+                <button class="tf-btn" data-days="90">90D</button>
+                <button class="tf-btn" data-days="365">1A</button>
+            </div>
+            <div class="stats-grid">
+                <div>
+                    <div class="stat-label">Mínimo</div>
+                    <div id="stat-min">--</div>
+                </div>
+                <div>
+                    <div class="stat-label">Máximo</div>
+                    <div id="stat-max">--</div>
+                </div>
+                <div class="right">
+                    <div class="stat-label">Cambio ciclo</div>
+                    <div id="stat-change">--</div>
+                </div>
+            </div>
+            <div class="chart-wrap">
+                <div id="chart-tooltip">cargando datos...</div>
+                <canvas id="history-canvas"></canvas>
+            </div>
+        </div>
+    </div>
+
     <script>
         const DEFAULT_COINS = [
             'polkadot',
@@ -316,6 +412,9 @@
         ];
 
         let watchlist = JSON.parse(localStorage.getItem('cripto_terminal_list')) || DEFAULT_COINS;
+        let currentHistoryCoin = null;
+        let currentDays = '1';
+        let chartPoints = [];
 
         const watchlistEl = document.getElementById('watchlist');
         const statusText = document.getElementById('status-text');
@@ -323,6 +422,20 @@
         const modal = document.getElementById('modal');
         const searchInput = document.getElementById('search-input');
         const searchResults = document.getElementById('search-results');
+
+        const historyModal = document.getElementById('history-modal');
+        const historyTitle = document.getElementById('history-title');
+        const statMin = document.getElementById('stat-min');
+        const statMax = document.getElementById('stat-max');
+        const statChange = document.getElementById('stat-change');
+        const chartTooltip = document.getElementById('chart-tooltip');
+        const canvas = document.getElementById('history-canvas');
+        const ctx = canvas.getContext('2d');
+
+        function formatPrice(val) {
+            if (val < 1) return `$${val.toFixed(5)}`;
+            return `$${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        }
 
         function saveList() {
             localStorage.setItem('cripto_terminal_list', JSON.stringify(watchlist));
@@ -361,9 +474,6 @@
 
                 const change = coin.price_change_percentage_24h || 0;
                 const isUp = change >= 0;
-                const price = coin.current_price < 1
-                    ? `$${coin.current_price.toFixed(5)}`
-                    : `$${coin.current_price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
                 const row = document.createElement('div');
                 row.className = 'coin-row';
@@ -372,12 +482,13 @@
                         <span class="symbol">${coin.symbol}</span>
                         <span class="name">${coin.name}</span>
                     </div>
-                    <span class="right price">${price}</span>
+                    <span class="right price">${formatPrice(coin.current_price)}</span>
                     <span class="right ${isUp ? 'up' : 'down'}">${isUp ? '+' : ''}${change.toFixed(2)}%</span>
                     <span class="right">
-                        <button class="remove-btn" onclick="removeCoin('${coin.id}')" title="Quitar">✕</button>
+                        <button class="remove-btn" onclick="event.stopPropagation(); removeCoin('${coin.id}')" title="Quitar">✕</button>
                     </span>
                 `;
+                row.addEventListener('click', () => openHistory(coin.id, coin.symbol, coin.name));
                 watchlistEl.appendChild(row);
             });
         }
@@ -427,18 +538,154 @@
             }
         }
 
+        function openHistory(id, symbol, name) {
+            currentHistoryCoin = { id, symbol, name };
+            historyTitle.textContent = `>_ ${symbol.toUpperCase()} // ${name}`;
+            historyModal.classList.add('open');
+            loadHistory(currentDays);
+        }
+
+        async function loadHistory(days) {
+            if (!currentHistoryCoin) return;
+            currentDays = days;
+
+            document.querySelectorAll('.tf-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.days === String(days));
+            });
+
+            statMin.textContent = '--';
+            statMax.textContent = '--';
+            statChange.textContent = '--';
+            statChange.className = '';
+            chartTooltip.textContent = 'cargando historial...';
+            clearCanvas();
+
+            try {
+                const url = `https://api.coingecko.com/api/v3/coins/${currentHistoryCoin.id}/market_chart?vs_currency=usd&days=${days}`;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('API limit');
+                const data = await res.json();
+                chartPoints = data.prices || [];
+                if (chartPoints.length < 2) {
+                    chartTooltip.textContent = 'sin suficientes datos.';
+                    return;
+                }
+
+                const prices = chartPoints.map(p => p[1]);
+                const min = Math.min(...prices);
+                const max = Math.max(...prices);
+                const first = prices[0];
+                const last = prices[prices.length - 1];
+                const pct = ((last - first) / first) * 100;
+                const isUp = pct >= 0;
+
+                statMin.textContent = formatPrice(min);
+                statMax.textContent = formatPrice(max);
+                statChange.textContent = `${isUp ? '+' : ''}${pct.toFixed(2)}%`;
+                statChange.className = isUp ? 'up' : 'down';
+                chartTooltip.textContent = 'pasa el cursor sobre la línea';
+
+                drawChart(chartPoints, min, max, isUp);
+            } catch (e) {
+                chartTooltip.textContent = 'límite de API temporal · intenta en 1 min';
+            }
+        }
+
+        function clearCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * window.devicePixelRatio;
+            canvas.height = rect.height * window.devicePixelRatio;
+            ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+            ctx.clearRect(0, 0, rect.width, rect.height);
+        }
+
+        function drawChart(points, min, max, isUp, hoverIndex = -1) {
+            clearCanvas();
+            const w = canvas.getBoundingClientRect().width;
+            const h = canvas.getBoundingClientRect().height;
+            const padX = 14;
+            const padTop = 32;
+            const padBottom = 16;
+            const range = max - min || 1;
+            const color = isUp ? '#00ff88' : '#ff4757';
+
+            // Grid horizontal minimalista
+            ctx.strokeStyle = '#1b1b1b';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < 4; i++) {
+                const y = padTop + ((h - padTop - padBottom) / 3) * i;
+                ctx.beginPath();
+                ctx.moveTo(padX, y);
+                ctx.lineTo(w - padX, y);
+                ctx.stroke();
+            }
+
+            // Línea de precio
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            points.forEach((pt, idx) => {
+                const x = padX + (idx / (points.length - 1)) * (w - padX * 2);
+                const y = h - padBottom - ((pt[1] - min) / range) * (h - padTop - padBottom);
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+
+            // Cursor hover
+            if (hoverIndex >= 0 && hoverIndex < points.length) {
+                const pt = points[hoverIndex];
+                const x = padX + (hoverIndex / (points.length - 1)) * (w - padX * 2);
+                const y = h - padBottom - ((pt[1] - min) / range) * (h - padTop - padBottom);
+
+                ctx.strokeStyle = '#444444';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(x, padTop);
+                ctx.lineTo(x, h - padBottom);
+                ctx.stroke();
+
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (chartPoints.length < 2) return;
+            const rect = canvas.getBoundingClientRect();
+            const padX = 14;
+            const relX = Math.max(0, Math.min(1, (e.clientX - rect.left - padX) / (rect.width - padX * 2)));
+            const idx = Math.round(relX * (chartPoints.length - 1));
+            const [ts, price] = chartPoints[idx];
+            const date = new Date(ts);
+            const dateStr = currentDays === '1'
+                ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                : date.toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
+            chartTooltip.textContent = `${dateStr} · ${formatPrice(price)}`;
+
+            const prices = chartPoints.map(p => p[1]);
+            const min = Math.min(...prices);
+            const max = Math.max(...prices);
+            drawChart(chartPoints, min, max, prices[prices.length - 1] >= prices[0], idx);
+        });
+
+        document.querySelectorAll('.tf-btn').forEach(btn => {
+            btn.addEventListener('click', () => loadHistory(btn.dataset.days));
+        });
+
         document.getElementById('open-modal-btn').addEventListener('click', () => {
             modal.classList.add('open');
             searchInput.focus();
         });
         document.getElementById('close-modal-btn').addEventListener('click', () => modal.classList.remove('open'));
-        modal.addEventListener('click', (e) => {
-            if (e.target === modal) modal.classList.remove('open');
-        });
+        document.getElementById('close-history-btn').addEventListener('click', () => historyModal.classList.remove('open'));
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('open'); });
+        historyModal.addEventListener('click', (e) => { if (e.target === historyModal) historyModal.classList.remove('open'); });
+
         document.getElementById('search-btn').addEventListener('click', searchCoin);
-        searchInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') searchCoin();
-        });
+        searchInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') searchCoin(); });
         document.getElementById('refresh-btn').addEventListener('click', fetchPrices);
 
         fetchPrices();
