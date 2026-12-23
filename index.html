@@ -12,7 +12,7 @@
             --border-bright: #444444;
             --text: #e6e6e6;
             --muted: #707070;
-            --accent: #00ff88;
+            --accent: #b026ff;
             --down: #ff4757;
         }
 
@@ -443,6 +443,30 @@
         @media (max-width: 640px) {
             .calc-grid, .calc-out { grid-template-columns: 1fr; }
         }
+    
+        /* Tema Purpura Fluorescente */
+        :root {
+            --accent: #b026ff;
+            --green: #c084fc;
+            --primary: #b026ff;
+        }
+        button.primary, button.active, .tab.active, .whale-tabs button.active {
+            border-color: #b026ff !important;
+            color: #f3e8ff !important;
+            background: rgba(176, 38, 255, 0.2) !important;
+            box-shadow: 0 0 8px rgba(176, 38, 255, 0.35);
+        }
+        .up { color: #d8b4fe; }
+        #fng-badge {
+            font-size: 0.74rem;
+            padding: 0.25rem 0.55rem;
+            border: 1px solid #b026ff;
+            color: #e9d5ff;
+            background: rgba(176, 38, 255, 0.12);
+            margin-right: 0.4rem;
+            white-space: nowrap;
+        }
+
     </style>
 </head>
 <body>
@@ -455,6 +479,7 @@
             <div class="header-actions">
                 <span id="status-text">sync: iniciando...</span>
                 <button id="refresh-btn">[↻] Sync</button>
+                <span id="fng-badge">F&amp;G: --</span>
                 <button type="button" id="open-whales-btn">[◎] Ballenas</button>
                 <button class="primary" id="open-modal-btn">[+] Moneda</button>
             </div>
@@ -908,7 +933,7 @@
             const padTop = 32;
             const padBottom = 16;
             const range = max - min || 1;
-            const color = isUp ? '#00ff88' : '#ff4757';
+            const color = isUp ? '#b026ff' : '#ff4757';
 
             ctx.strokeStyle = '#1b1b1b';
             ctx.lineWidth = 1;
@@ -1206,5 +1231,37 @@
   });
 })();
 </script>
+
+<script>
+(() => {
+  async function loadFearAndGreed() {
+    const el = document.getElementById('fng-badge');
+    if (!el) return;
+    try {
+      const res = await fetch('https://api.alternative.me/fng/?limit=1');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const item = data?.data?.[0];
+      if (!item) return;
+      const val = item.value;
+      const labelEs = {
+        'Extreme Fear': 'Miedo Extremo',
+        'Fear': 'Miedo',
+        'Neutral': 'Neutral',
+        'Greed': 'Codicia',
+        'Extreme Greed': 'Codicia Extrema'
+      }[item.value_classification] || item.value_classification;
+      el.textContent = `F&G: ${val} · ${labelEs}`;
+      localStorage.setItem('cripto_terminal_fng', el.textContent);
+    } catch (_) {
+      const cached = localStorage.getItem('cripto_terminal_fng');
+      if (cached) el.textContent = cached + ' (cache)';
+    }
+  }
+  loadFearAndGreed();
+  setInterval(loadFearAndGreed, 300000);
+})();
+</script>
+
 </body>
 </html>
