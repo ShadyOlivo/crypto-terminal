@@ -350,6 +350,65 @@
             display: block;
         }
 
+        .calc-box {
+            margin-top: 0.9rem;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            padding: 0.75rem 0.85rem;
+        }
+
+        .calc-title {
+            color: var(--muted);
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 0.6rem;
+        }
+
+        .calc-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.55rem;
+            margin-bottom: 0.65rem;
+        }
+
+        .calc-field label {
+            display: block;
+            color: var(--muted);
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            margin-bottom: 0.25rem;
+        }
+
+        .calc-field input {
+            width: 100%;
+            background: var(--bg);
+            border: 1px solid var(--border-bright);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 0.8rem;
+            padding: 0.35rem 0.5rem;
+            text-align: right;
+            outline: none;
+        }
+
+        .calc-field input:focus {
+            border-color: var(--accent);
+        }
+
+        .calc-out {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+            border-top: 1px solid var(--border);
+            padding-top: 0.55rem;
+            font-size: 0.78rem;
+        }
+
+        @media (max-width: 640px) {
+            .calc-grid, .calc-out { grid-template-columns: 1fr; }
+        }
+
         #chart-tooltip {
             position: absolute;
             top: 8px;
@@ -484,6 +543,37 @@
             <div class="chart-wrap">
                 <div id="chart-tooltip">cargando datos...</div>
                 <canvas id="history-canvas"></canvas>
+            </div>
+            <div class="calc-box" id="calc-box">
+                <div class="calc-title">&gt;_ proyeccion al pico del ciclo</div>
+                <div class="calc-grid">
+                    <div class="calc-field">
+                        <label for="calc-invest">Inversión (USD)</label>
+                        <input id="calc-invest" type="number" step="any" min="0" value="50">
+                    </div>
+                    <div class="calc-field">
+                        <label for="calc-entry">Precio compra ($)</label>
+                        <input id="calc-entry" type="number" step="any" min="0" placeholder="0.00">
+                    </div>
+                    <div class="calc-field">
+                        <label for="calc-target">Pico objetivo ($)</label>
+                        <input id="calc-target" type="number" step="any" min="0" placeholder="0.00">
+                    </div>
+                </div>
+                <div class="calc-out">
+                    <div>
+                        <div class="stat-label">Monedas</div>
+                        <div id="calc-coins">--</div>
+                    </div>
+                    <div>
+                        <div class="stat-label">Valor en el pico</div>
+                        <div id="calc-value">--</div>
+                    </div>
+                    <div class="right">
+                        <div class="stat-label">Ganancia proyectada</div>
+                        <div id="calc-profit">--</div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -684,7 +774,40 @@
             delete positions[id];
             saveList();
             savePortfolio();
-            fetchPrices();
+            function updateProjectionCalc() {
+            const invest = parseFloat(document.getElementById('calc-invest').value) || 0;
+            const entry = parseFloat(document.getElementById('calc-entry').value) || 0;
+            const target = parseFloat(document.getElementById('calc-target').value) || 0;
+
+            const coinsEl = document.getElementById('calc-coins');
+            const valEl = document.getElementById('calc-value');
+            const profitEl = document.getElementById('calc-profit');
+
+            if (invest <= 0 || entry <= 0 || target <= 0) {
+                coinsEl.textContent = '--';
+                valEl.textContent = '--';
+                profitEl.textContent = '--';
+                profitEl.className = '';
+                return;
+            }
+
+            const coins = invest / entry;
+            const futureVal = coins * target;
+            const profit = futureVal - invest;
+            const pct = (profit / invest) * 100;
+            const mult = futureVal / invest;
+
+            coinsEl.textContent = coins < 1 ? coins.toFixed(4) : coins.toLocaleString('en-US', { maximumFractionDigits: 2 });
+            valEl.textContent = formatPrice(futureVal);
+            profitEl.textContent = `${formatSignedUsd(profit)} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}% · ${mult.toFixed(2)}x)`;
+            profitEl.className = profit > 0 ? 'up' : profit < 0 ? 'down' : '';
+        }
+
+        ['calc-invest', 'calc-entry', 'calc-target'].forEach(id => {
+            document.getElementById(id).addEventListener('input', updateProjectionCalc);
+        });
+
+        fetchPrices();
         };
 
         window.addCoin = function(id) {
@@ -774,6 +897,14 @@
                 chartTooltip.textContent = 'pasa el cursor sobre la línea';
 
                 drawChart(chartPoints, min, max, isUp);
+
+                const entryInput = document.getElementById('calc-entry');
+                const targetInput = document.getElementById('calc-target');
+                const savedPos = positions[currentHistoryCoin.id];
+                const defaultEntry = (savedPos && savedPos.buyPrice > 0) ? savedPos.buyPrice : last;
+                entryInput.value = defaultEntry < 1 ? defaultEntry.toFixed(5) : defaultEntry.toFixed(2);
+                targetInput.value = max < 1 ? max.toFixed(5) : max.toFixed(2);
+                updateProjectionCalc();
             } catch (e) {
                 chartTooltip.textContent = 'límite de API temporal · intenta en 1 min';
             }
