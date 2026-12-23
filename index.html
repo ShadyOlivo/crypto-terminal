@@ -31,7 +31,7 @@
             display: flex;
             justify-content: center;
             min-height: 100vh;
-            padding: 2rem 1rem;
+            padding: 2.25rem 1.5rem;
         }
 
         .terminal {
@@ -39,14 +39,13 @@
             max-width: 1080px;
         }
 
-        /* Header */
         header {
             display: flex;
             justify-content: space-between;
             align-items: center;
             border-bottom: 1px solid var(--border);
             padding-bottom: 0.75rem;
-            margin-bottom: 1.25rem;
+            margin-bottom: 1rem;
             flex-wrap: wrap;
             gap: 0.5rem;
         }
@@ -104,13 +103,41 @@
             background: rgba(0, 255, 136, 0.08);
         }
 
+        /* Resumen portafolio */
+        .portfolio-bar {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.6rem;
+            margin-bottom: 1.15rem;
+        }
+
+        .p-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 0.7rem 0.85rem;
+        }
+
+        .p-label {
+            color: var(--muted);
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .p-val {
+            font-size: 0.95rem;
+            font-weight: 700;
+            margin-top: 0.15rem;
+        }
+
         /* Tabla minimalista tipo CLI */
         .table-header,
         .coin-row {
             display: grid;
-            grid-template-columns: 1.8fr 1.1fr 0.9fr 0.5fr;
+            grid-template-columns: 1.55fr 0.95fr 0.78fr 0.82fr 0.82fr 1.15fr 0.42fr;
             align-items: center;
-            padding: 0.75rem 0.65rem;
+            gap: 0.4rem;
+            padding: 0.95rem 0.85rem;
             border-bottom: 1px solid var(--border);
         }
 
@@ -135,6 +162,7 @@
             display: flex;
             align-items: baseline;
             gap: 0.5rem;
+            min-width: 0;
         }
 
         .symbol {
@@ -146,6 +174,9 @@
         .name {
             color: var(--muted);
             font-size: 0.75rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .right {
@@ -158,6 +189,34 @@
 
         .up { color: var(--accent); }
         .down { color: var(--down); }
+
+        .pos-input {
+            width: 100%;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 0.78rem;
+            padding: 0.3rem 0.4rem;
+            text-align: right;
+            outline: none;
+        }
+
+        .pos-input:focus {
+            border-color: var(--accent);
+        }
+
+        .pnl-cell {
+            text-align: right;
+            font-size: 0.78rem;
+            line-height: 1.25;
+        }
+
+        .pnl-sub {
+            display: block;
+            font-size: 0.68rem;
+            opacity: 0.88;
+        }
 
         .remove-btn {
             border: none;
@@ -217,7 +276,7 @@
             margin-bottom: 1rem;
         }
 
-        input {
+        input[type="text"] {
             flex: 1;
             background: var(--surface);
             border: 1px solid var(--border-bright);
@@ -228,7 +287,7 @@
             outline: none;
         }
 
-        input:focus {
+        input[type="text"]:focus {
             border-color: var(--accent);
         }
 
@@ -247,7 +306,6 @@
             font-size: 0.8rem;
         }
 
-        /* Historial y gráfica */
         .tf-bar {
             display: flex;
             gap: 0.4rem;
@@ -314,6 +372,18 @@
             justify-content: space-between;
             color: var(--muted);
             font-size: 0.7rem;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        @media (max-width: 860px) {
+            .portfolio-bar { grid-template-columns: repeat(2, 1fr); }
+            .table-header, .coin-row {
+                grid-template-columns: 1.3fr 0.9fr 0.7fr 0.8fr 0.8fr 1fr 0.35fr;
+                font-size: 0.8rem;
+                padding: 0.75rem 0.4rem;
+            }
+            .chart-wrap { height: 260px; }
         }
     </style>
 </head>
@@ -331,22 +401,43 @@
             </div>
         </header>
 
+        <section class="portfolio-bar" aria-label="Resumen de portafolio">
+            <div class="p-card">
+                <div class="p-label">Invertido</div>
+                <div class="p-val" id="sum-invested">$0.00</div>
+            </div>
+            <div class="p-card">
+                <div class="p-label">Valor actual</div>
+                <div class="p-val" id="sum-value">$0.00</div>
+            </div>
+            <div class="p-card">
+                <div class="p-label">Ganancia / Pérdida</div>
+                <div class="p-val" id="sum-pnl">$0.00</div>
+            </div>
+            <div class="p-card">
+                <div class="p-label">Rendimiento %</div>
+                <div class="p-val" id="sum-pnl-pct">0.00%</div>
+            </div>
+        </section>
+
         <div class="table-header">
             <span>Asset</span>
-            <span class="right">Price (USD)</span>
+            <span class="right">Price</span>
             <span class="right">24h %</span>
+            <span class="right">Qty</span>
+            <span class="right">Buy $</span>
+            <span class="right">P&amp;L</span>
             <span class="right">Del</span>
         </div>
 
         <main id="watchlist"></main>
 
         <footer>
-            <span>data: coingecko api · clic en moneda para historial</span>
+            <span>data: coingecko api · qty/buy guardados en localstorage · clic en fila para historial</span>
             <span id="count-text">0 assets</span>
         </footer>
     </div>
 
-    <!-- Modal para buscar y agregar monedas -->
     <div class="modal-backdrop" id="modal">
         <div class="modal">
             <div class="modal-header">
@@ -363,7 +454,6 @@
         </div>
     </div>
 
-    <!-- Modal para historial de precios -->
     <div class="modal-backdrop" id="history-modal">
         <div class="modal wide">
             <div class="modal-header">
@@ -412,6 +502,8 @@
         ];
 
         let watchlist = JSON.parse(localStorage.getItem('cripto_terminal_list')) || DEFAULT_COINS;
+        let positions = JSON.parse(localStorage.getItem('cripto_terminal_portfolio')) || {};
+        let latestMarketData = [];
         let currentHistoryCoin = null;
         let currentDays = '1';
         let chartPoints = [];
@@ -433,8 +525,18 @@
         const ctx = canvas.getContext('2d');
 
         function formatPrice(val) {
+            if (!Number.isFinite(val)) return '--';
             if (val < 1) return `$${val.toFixed(5)}`;
             return `$${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        }
+
+        function formatSignedUsd(val) {
+            const sign = val > 0 ? '+' : val < 0 ? '-' : '';
+            const abs = Math.abs(val);
+            const txt = abs < 1 && abs > 0
+                ? abs.toFixed(4)
+                : abs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            return `${sign}$${txt}`;
         }
 
         function saveList() {
@@ -442,10 +544,69 @@
             countText.textContent = `${watchlist.length} assets`;
         }
 
+        function savePortfolio() {
+            localStorage.setItem('cripto_terminal_portfolio', JSON.stringify(positions));
+        }
+
+        function computePositionPnl(id, currentPrice) {
+            const pos = positions[id] || { qty: 0, buyPrice: 0 };
+            const qty = Number(pos.qty) || 0;
+            const buyPrice = Number(pos.buyPrice) || 0;
+            if (qty <= 0 || buyPrice <= 0 || !Number.isFinite(currentPrice)) {
+                return { hasPos: false, invested: 0, value: 0, pnl: 0, pnlPct: 0 };
+            }
+            const invested = qty * buyPrice;
+            const value = qty * currentPrice;
+            const pnl = value - invested;
+            const pnlPct = (pnl / invested) * 100;
+            return { hasPos: true, invested, value, pnl, pnlPct };
+        }
+
+        function updatePortfolioSummary(coins) {
+            let totalInvested = 0;
+            let totalValue = 0;
+
+            watchlist.forEach(id => {
+                const coin = coins.find(c => c.id === id);
+                if (!coin) return;
+                const stats = computePositionPnl(id, coin.current_price);
+                if (stats.hasPos) {
+                    totalInvested += stats.invested;
+                    totalValue += stats.value;
+                }
+            });
+
+            const totalPnl = totalValue - totalInvested;
+            const totalPct = totalInvested > 0 ? (totalPnl / totalInvested) * 100 : 0;
+            const cls = totalPnl > 0 ? 'up' : totalPnl < 0 ? 'down' : '';
+
+            document.getElementById('sum-invested').textContent = formatPrice(totalInvested);
+            document.getElementById('sum-value').textContent = formatPrice(totalValue);
+
+            const pnlEl = document.getElementById('sum-pnl');
+            const pctEl = document.getElementById('sum-pnl-pct');
+            pnlEl.textContent = formatSignedUsd(totalPnl);
+            pnlEl.className = `p-val ${cls}`;
+            pctEl.textContent = `${totalPnl > 0 ? '+' : ''}${totalPct.toFixed(2)}%`;
+            pctEl.className = `p-val ${cls}`;
+        }
+
+        window.updatePosition = function(id, field, rawVal) {
+            const parsed = parseFloat(String(rawVal).replace(',', '.'));
+            const current = positions[id] || { qty: 0, buyPrice: 0 };
+            positions[id] = {
+                qty: field === 'qty' ? (Number.isFinite(parsed) && parsed >= 0 ? parsed : 0) : current.qty,
+                buyPrice: field === 'buyPrice' ? (Number.isFinite(parsed) && parsed >= 0 ? parsed : 0) : current.buyPrice
+            };
+            savePortfolio();
+            renderList(latestMarketData);
+        };
+
         async function fetchPrices() {
             countText.textContent = `${watchlist.length} assets`;
             if (watchlist.length === 0) {
                 watchlistEl.innerHTML = '<div class="empty-msg">Sin monedas en seguimiento. Usa [+] Moneda para agregar.</div>';
+                updatePortfolioSummary([]);
                 statusText.textContent = 'sync: idle';
                 return;
             }
@@ -458,6 +619,7 @@
                 const res = await fetch(url);
                 if (!res.ok) throw new Error('API limit');
                 const data = await res.json();
+                latestMarketData = data;
                 renderList(data);
                 const now = new Date();
                 statusText.textContent = `sync: ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
@@ -468,12 +630,17 @@
 
         function renderList(coins) {
             watchlistEl.innerHTML = '';
+            updatePortfolioSummary(coins);
+
             watchlist.forEach(id => {
                 const coin = coins.find(c => c.id === id);
                 if (!coin) return;
 
                 const change = coin.price_change_percentage_24h || 0;
                 const isUp = change >= 0;
+                const pos = positions[id] || { qty: '', buyPrice: '' };
+                const stats = computePositionPnl(id, coin.current_price);
+                const pnlCls = stats.pnl > 0 ? 'up' : stats.pnl < 0 ? 'down' : '';
 
                 const row = document.createElement('div');
                 row.className = 'coin-row';
@@ -484,6 +651,25 @@
                     </div>
                     <span class="right price">${formatPrice(coin.current_price)}</span>
                     <span class="right ${isUp ? 'up' : 'down'}">${isUp ? '+' : ''}${change.toFixed(2)}%</span>
+                    <span>
+                        <input class="pos-input" type="number" step="any" min="0" placeholder="0"
+                            value="${pos.qty || ''}"
+                            onclick="event.stopPropagation()"
+                            onchange="updatePosition('${coin.id}', 'qty', this.value)"
+                            aria-label="Cantidad de ${coin.symbol}">
+                    </span>
+                    <span>
+                        <input class="pos-input" type="number" step="any" min="0" placeholder="0.00"
+                            value="${pos.buyPrice || ''}"
+                            onclick="event.stopPropagation()"
+                            onchange="updatePosition('${coin.id}', 'buyPrice', this.value)"
+                            aria-label="Precio de compra de ${coin.symbol}">
+                    </span>
+                    <span class="pnl-cell ${stats.hasPos ? pnlCls : ''}">
+                        ${stats.hasPos
+                            ? `${formatSignedUsd(stats.pnl)}<span class="pnl-sub">${stats.pnl >= 0 ? '+' : ''}${stats.pnlPct.toFixed(2)}%</span>`
+                            : '<span class="name">--</span>'}
+                    </span>
                     <span class="right">
                         <button class="remove-btn" onclick="event.stopPropagation(); removeCoin('${coin.id}')" title="Quitar">✕</button>
                     </span>
@@ -495,7 +681,9 @@
 
         window.removeCoin = function(id) {
             watchlist = watchlist.filter(item => item !== id);
+            delete positions[id];
             saveList();
+            savePortfolio();
             fetchPrices();
         };
 
@@ -576,7 +764,7 @@
                 const max = Math.max(...prices);
                 const first = prices[0];
                 const last = prices[prices.length - 1];
-                const pct = ((last - first) / first) * 100;
+                const pct = first > 0 ? ((last - first) / first) * 100 : 0;
                 const isUp = pct >= 0;
 
                 statMin.textContent = formatPrice(min);
@@ -609,7 +797,6 @@
             const range = max - min || 1;
             const color = isUp ? '#00ff88' : '#ff4757';
 
-            // Grid horizontal minimalista
             ctx.strokeStyle = '#1b1b1b';
             ctx.lineWidth = 1;
             for (let i = 0; i < 4; i++) {
@@ -620,7 +807,33 @@
                 ctx.stroke();
             }
 
-            // Línea de precio
+            const baseY = h - padBottom - ((points[0][1] - min) / range) * (h - padTop - padBottom);
+            ctx.save();
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = '#555555';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(padX, baseY);
+            ctx.lineTo(w - padX, baseY);
+            ctx.stroke();
+            ctx.restore();
+
+            const grad = ctx.createLinearGradient(0, padTop, 0, h - padBottom);
+            grad.addColorStop(0, isUp ? 'rgba(0, 255, 136, 0.22)' : 'rgba(255, 71, 87, 0.24)');
+            grad.addColorStop(1, 'rgba(7, 7, 7, 0.0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            points.forEach((pt, idx) => {
+                const x = padX + (idx / (points.length - 1)) * (w - padX * 2);
+                const y = h - padBottom - ((pt[1] - min) / range) * (h - padTop - padBottom);
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.lineTo(w - padX, h - padBottom);
+            ctx.lineTo(padX, h - padBottom);
+            ctx.closePath();
+            ctx.fill();
+
             ctx.strokeStyle = color;
             ctx.lineWidth = 1.6;
             ctx.beginPath();
@@ -632,7 +845,6 @@
             });
             ctx.stroke();
 
-            // Cursor hover
             if (hoverIndex >= 0 && hoverIndex < points.length) {
                 const pt = points[hoverIndex];
                 const x = padX + (hoverIndex / (points.length - 1)) * (w - padX * 2);
