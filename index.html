@@ -515,18 +515,14 @@
             <span class="right">Del</span>
         </div>
 
-        <div id="ai-pulse-bar" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;padding:0.45rem 0.75rem;margin-bottom:0.75rem;border:1px solid rgba(176,38,255,0.55);background:rgba(176,38,255,0.08);font-size:0.74rem;">
+        <div id="ai-pulse-bar" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;padding:0.45rem 0.75rem;margin-bottom:0.75rem;border:1px solid rgba(176,38,255,0.55);background:rgba(176,38,255,0.08);font-size:0.78rem;">
         <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">
-            <span style="color:#d8b4fe;font-weight:bold;">NEW//DROP</span>
-            <span id="drop-name" style="color:#f3e8ff;">Buscando lanzamiento...</span>
+            <span style="color:#d8b4fe;font-weight:bold;">CLK//LIVE</span>
+            <span id="live-clock-hms" style="color:#f3e8ff;font-family:monospace;font-size:0.95rem;font-weight:bold;letter-spacing:0.06em;">00:00:00</span>
             <span style="color:var(--muted);">|</span>
-            <span id="drop-age" style="color:#b026ff;font-family:monospace;font-weight:bold;">0d 00h 00m 00s</span>
-            <a id="drop-link" href="#" target="_blank" rel="noopener noreferrer" style="color:#c084fc;text-decoration:none;display:none;">[↗]</a>
+            <span id="live-clock-date" style="color:#c084fc;font-family:monospace;">--</span>
         </div>
-        <div style="display:flex;gap:0.35rem;">
-            <button type="button" id="drop-refresh-btn" style="padding:0.2rem 0.45rem;font-size:0.7rem;" title="Buscar otro lanzamiento reciente">[↻]</button>
-            <button type="button" id="drop-edit-btn" style="padding:0.2rem 0.45rem;font-size:0.7rem;" title="Fijar un lanzamiento manual">[✎]</button>
-        </div>
+        <span id="live-clock-utc" style="color:var(--muted);font-family:monospace;font-size:0.72rem;">UTC --:--:--</span>
     </div>
     <main id="watchlist"></main>
 
@@ -1429,103 +1425,40 @@
 </script>
 
 
+
+
 <script>
 (() => {
-  const KEY = 'cripto_terminal_new_drop';
-  let currentDrop = null;
-
-  function formatAge(ms) {
-    const totalSec = Math.max(0, Math.floor(ms / 1000));
-    const d = Math.floor(totalSec / 86400);
-    const h = Math.floor((totalSec % 86400) / 3600);
-    const m = Math.floor((totalSec % 3600) / 60);
-    const s = totalSec % 60;
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${d}d ${pad(h)}h ${pad(m)}m ${pad(s)}s`;
-  }
-
-  function renderTick() {
-    const ageEl = document.getElementById('drop-age');
-    const nameEl = document.getElementById('drop-name');
-    const linkEl = document.getElementById('drop-link');
-    if (!ageEl || !nameEl || !currentDrop) return;
-
-    nameEl.textContent = `${currentDrop.symbol} · ${currentDrop.chain.toUpperCase()}`;
-    ageEl.textContent = formatAge(Date.now() - currentDrop.createdAt);
-    if (linkEl && currentDrop.url) {
-      linkEl.href = currentDrop.url;
-      linkEl.style.display = 'inline';
-    } else if (linkEl) {
-      linkEl.style.display = 'none';
+  function tickClock() {
+    const now = new Date();
+    const hms = document.getElementById('live-clock-hms');
+    const dt = document.getElementById('live-clock-date');
+    const utc = document.getElementById('live-clock-utc');
+    if (hms) {
+      hms.textContent = now.toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      });
+    }
+    if (dt) {
+      dt.textContent = now.toLocaleDateString([], {
+        weekday: 'short',
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit'
+      });
+    }
+    if (utc) {
+      utc.textContent = 'UTC ' + now.toISOString().slice(11, 19);
     }
   }
 
-  async function fetchLatestDrop(force = false) {
-    if (!force) {
-      try {
-        const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-        if (saved?.manual && saved?.createdAt) {
-          currentDrop = saved;
-          renderTick();
-          return;
-        }
-      } catch (_) {}
-    }
-
-    try {
-      const res = await fetch('https://api.dexscreener.com/token-profiles/latest/v1');
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const profiles = await res.json();
-      const first = (profiles || []).find(x => x.chainId && x.tokenAddress);
-      if (!first) throw new Error('Sin perfiles');
-
-      const pairRes = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${first.tokenAddress}`);
-      const pairData = await pairRes.json();
-      const pair = (pairData?.pairs || []).sort((a, b) => (b.pairCreatedAt || 0) - (a.pairCreatedAt || 0))[0];
-
-      currentDrop = {
-        symbol: pair?.baseToken?.symbol || first.tokenAddress.slice(0, 6) + '…',
-        chain: first.chainId,
-        createdAt: pair?.pairCreatedAt || Date.now(),
-        url: first.url || pair?.url || ''
-      };
-      localStorage.setItem(KEY, JSON.stringify(currentDrop));
-      renderTick();
-    } catch (_) {
-      try {
-        const cached = JSON.parse(localStorage.getItem(KEY) || 'null');
-        if (cached) { currentDrop = cached; renderTick(); return; }
-      } catch (_) {}
-      const nameEl = document.getElementById('drop-name');
-      if (nameEl) nameEl.textContent = 'Sin conexión (usa [✎] para fijar manual)';
-    }
-  }
-
-  document.addEventListener('click', (e) => {
-    if (e.target?.id === 'drop-refresh-btn') {
-      fetchLatestDrop(true);
-    } else if (e.target?.id === 'drop-edit-btn') {
-      const symbol = prompt('Ticker de la nueva cripto (ej: NOVA):', currentDrop?.symbol || 'NEW');
-      if (!symbol) return;
-      const chain = prompt('Red (ej: solana, base, eth):', currentDrop?.chain || 'solana') || 'solana';
-      const dateStr = prompt('Fecha/hora de lanzamiento (YYYY-MM-DD HH:MM):', new Date().toISOString().slice(0, 16).replace('T', ' '));
-      const ts = dateStr ? new Date(dateStr.replace(' ', 'T')).getTime() : Date.now();
-      currentDrop = {
-        symbol: symbol.trim().toUpperCase(),
-        chain: chain.trim(),
-        createdAt: Number.isNaN(ts) ? Date.now() : ts,
-        url: '',
-        manual: true
-      };
-      localStorage.setItem(KEY, JSON.stringify(currentDrop));
-      renderTick();
-    }
-  });
-
-  fetchLatestDrop(false);
-  setInterval(renderTick, 1000);
+  if (window.__cryptoTerminalClockTimer) clearInterval(window.__cryptoTerminalClockTimer);
+  tickClock();
+  window.__cryptoTerminalClockTimer = setInterval(tickClock, 250);
 })();
 </script>
-
 </body>
 </html>
