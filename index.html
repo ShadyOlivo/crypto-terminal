@@ -467,6 +467,18 @@
             white-space: nowrap;
         }
 
+    
+        @keyframes tickUp {
+            0% { background: rgba(176, 38, 255, 0.35); color: #f3e8ff; }
+            100% { background: transparent; }
+        }
+        @keyframes tickDown {
+            0% { background: rgba(239, 68, 68, 0.28); color: #fecaca; }
+            100% { background: transparent; }
+        }
+        .tick-up { animation: tickUp 0.45s ease-out; }
+        .tick-down { animation: tickDown 0.45s ease-out; }
+
     </style>
 </head>
 <body>
@@ -1508,5 +1520,81 @@
 })();
 </script>
 
+<script>
+(() => {
+  // Mapeo de símbolos visibles en tu tabla a pares USDT de Binance WS
+  const SYM_TO_PAIR = {
+    BTC: 'btcusdt', ETH: 'ethusdt', SOL: 'solusdt', LINK: 'linkusdt',
+    DOT: 'dotusdt', POL: 'polusdt', MATIC: 'polusdt', BCH: 'bchusdt',
+    XMR: 'xmrusdt', ORDI: 'ordiusdt', PYTH: 'pythusdt', FET: 'fetusdt'
+  };
+
+  const lastPrice = new Map();
+  let ws = null;
+  let reconnectTimer = null;
+
+  function findPriceCell(tr) {
+    const tds = [...tr.querySelectorAll('td')];
+    for (const td of tds) {
+      if (/\$[\d,]+(\.\d+)?/.test((td.innerText || '').trim())) return td;
+    }
+    return null;
+  }
+
+  function applyLiveTick(sym, price) {
+    const rows = [...document.querySelectorAll('table tbody tr')];
+    for (const tr of rows) {
+      if (tr.closest('#whales-modal, #chart-modal, #div-modal')) continue;
+      const firstText = (tr.cells?.[0]?.innerText || '').toUpperCase();
+      if (!firstText.includes(sym)) continue;
+      const cell = findPriceCell(tr);
+      if (!cell) break;
+
+      const prev = lastPrice.get(sym);
+      lastPrice.set(sym, price);
+
+      const formatted = '$' + price.toLocaleString('en-US', {
+        minimumFractionDigits: price < 1 ? 4 : 2,
+        maximumFractionDigits: price < 10 ? 4 : 2
+      });
+      cell.textContent = formatted;
+
+      cell.classList.remove('tick-up', 'tick-down');
+      void cell.offsetWidth;
+      if (typeof prev === 'number' && prev !== price) {
+        cell.classList.add(price > prev ? 'tick-up' : 'tick-down');
+      }
+      break;
+    }
+  }
+
+  function connectStream() {
+    const streams = Object.values(SYM_TO_PAIR).map(p => `${p}@trade`).join('/');
+    if (!streams) return;
+    try { ws = new WebSocket(`wss://stream.binance.com:9443/stream?streams=${streams}`); }
+    catch (_) { return; }
+
+    ws.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        const stream = msg?.stream || '';
+        const pair = stream.split('@')[0];
+        const price = parseFloat(msg?.data?.p);
+        if (!pair || Number.isNaN(price)) return;
+        const sym = Object.keys(SYM_TO_PAIR).find(k => SYM_TO_PAIR[k] === pair);
+        if (sym) applyLiveTick(sym, price);
+      } catch (_) {}
+    };
+
+    ws.onclose = () => {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(connectStream, 4000);
+    };
+    ws.onerror = () => { try { ws.close(); } catch (_) {} };
+  }
+
+  setTimeout(connectStream, 1200);
+})();
+</script>
 </body>
 </html>
