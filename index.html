@@ -1522,22 +1522,20 @@
 
 <script>
 (() => {
-  const SYM_TO_PAIR = {
-    BTC: 'BTCUSDT', ETH: 'ETHUSDT', SOL: 'SOLUSDT', LINK: 'LINKUSDT',
-    DOT: 'DOTUSDT', POL: 'POLUSDT', MATIC: 'POLUSDT', BCH: 'BCHUSDT',
-    XMR: 'XMRUSDT', ORDI: 'ORDIUSDT', PYTH: 'PYTHUSDT', FET: 'FETUSDT'
+  const SYM_TO_CB = {
+    BTC: 'BTC-USD', ETH: 'ETH-USD', SOL: 'SOL-USD', LINK: 'LINK-USD',
+    DOT: 'DOT-USD', POL: 'POL-USD', BCH: 'BCH-USD'
   };
-
+  const CB_TO_SYM = Object.fromEntries(Object.entries(SYM_TO_CB).map(([k, v]) => [v, k]));
   const lastPrice = new Map();
   let ws = null;
-  let wsAlive = false;
+  let reconnectTimer = null;
 
   function findRowBySymbol(sym) {
     const rows = [...document.querySelectorAll('table tbody tr')];
     for (const tr of rows) {
       if (tr.closest('#whales-modal, #chart-modal, #div-modal')) continue;
       const cells = [...tr.querySelectorAll('td')];
-      if (!cells.length) continue;
       if (cells.some(td => new RegExp(`\\b${sym}\\b`, 'i').test(td.innerText || ''))) return tr;
     }
     return null;
@@ -1576,56 +1574,38 @@
     }
   }
 
-  async function pollFallback() {
-    if (wsAlive) return;
-    try {
-      const symbols = encodeURIComponent(JSON.stringify(Object.values(SYM_TO_PAIR)));
-      const res = await fetch(`https://api.binance.com/api/v3/ticker/price?symbols=${symbols}`);
-      if (!res.ok) return;
-      const list = await res.json();
-      const byPair = Object.fromEntries((list || []).map(x => [x.symbol, parseFloat(x.price)]));
-      for (const [sym, pair] of Object.entries(SYM_TO_PAIR)) {
-        if (byPair[pair]) applyLiveTick(sym, byPair[pair]);
-      }
-    } catch (_) {}
-  }
+  function connectCoinbase() {
+    try { ws = new WebSocket('wss://ws-feed.exchange.coinbase.com'); }
+    catch (_) { return; }
 
-  function connectStream() {
-    const streams = Object.values(SYM_TO_PAIR).map(s => `${s.toLowerCase()}@trade`).join('/');
-    try {
-      ws = new WebSocket(`wss://stream.binance.com:9443/stream?streams=${streams}`);
-    } catch (_) {
-      wsAlive = false;
-      return;
-    }
-
-    ws.onopen = () => { wsAlive = true; };
+    ws.onopen = () => {
+      ws.send(JSON.stringify({
+        type: 'subscribe',
+        product_ids: Object.values(SYM_TO_CB),
+        channels: ['ticker']
+      }));
+    };
 
     ws.onmessage = (ev) => {
       try {
         const msg = JSON.parse(ev.data);
-        const payload = msg?.data || msg;
-        const pair = (payload?.s || (msg?.stream || '').split('@')[0] || '').toUpperCase();
-        const price = parseFloat(payload?.p);
-        const sym = Object.keys(SYM_TO_PAIR).find(k => SYM_TO_PAIR[k] === pair);
+        if (msg?.type !== 'ticker') return;
+        const sym = CB_TO_SYM[msg.product_id];
+        const price = parseFloat(msg.price);
         if (sym && Number.isFinite(price)) applyLiveTick(sym, price);
       } catch (_) {}
     };
 
-    const drop = () => {
-      wsAlive = false;
+    const retry = () => {
+      clearTimeout(reconnectTimer);
       try { ws.close(); } catch (_) {}
-      setTimeout(connectStream, 4000);
+      reconnectTimer = setTimeout(connectCoinbase, 5000);
     };
-    ws.onclose = drop;
-    ws.onerror = drop;
+    ws.onclose = retry;
+    ws.onerror = retry;
   }
 
-  setTimeout(() => {
-    connectStream();
-    pollFallback();
-    setInterval(pollFallback, 3000);
-  }, 1000);
+  setTimeout(connectCoinbase, 1200);
 })();
 </script>
 </body>
