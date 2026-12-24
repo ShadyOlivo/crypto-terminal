@@ -1522,78 +1522,110 @@
 
 <script>
 (() => {
-  // Mapeo de símbolos visibles en tu tabla a pares USDT de Binance WS
   const SYM_TO_PAIR = {
-    BTC: 'btcusdt', ETH: 'ethusdt', SOL: 'solusdt', LINK: 'linkusdt',
-    DOT: 'dotusdt', POL: 'polusdt', MATIC: 'polusdt', BCH: 'bchusdt',
-    XMR: 'xmrusdt', ORDI: 'ordiusdt', PYTH: 'pythusdt', FET: 'fetusdt'
+    BTC: 'BTCUSDT', ETH: 'ETHUSDT', SOL: 'SOLUSDT', LINK: 'LINKUSDT',
+    DOT: 'DOTUSDT', POL: 'POLUSDT', MATIC: 'POLUSDT', BCH: 'BCHUSDT',
+    XMR: 'XMRUSDT', ORDI: 'ORDIUSDT', PYTH: 'PYTHUSDT', FET: 'FETUSDT'
   };
 
   const lastPrice = new Map();
   let ws = null;
-  let reconnectTimer = null;
+  let wsAlive = false;
 
-  function findPriceCell(tr) {
-    const tds = [...tr.querySelectorAll('td')];
-    for (const td of tds) {
-      if (/\$[\d,]+(\.\d+)?/.test((td.innerText || '').trim())) return td;
+  function findRowBySymbol(sym) {
+    const rows = [...document.querySelectorAll('table tbody tr')];
+    for (const tr of rows) {
+      if (tr.closest('#whales-modal, #chart-modal, #div-modal')) continue;
+      const cells = [...tr.querySelectorAll('td')];
+      if (!cells.length) continue;
+      if (cells.some(td => new RegExp(`\\b${sym}\\b`, 'i').test(td.innerText || ''))) return tr;
     }
     return null;
   }
 
+  function findPriceCell(tr) {
+    const cells = [...tr.querySelectorAll('td')];
+    for (const td of cells) {
+      const txt = (td.innerText || '').trim();
+      if (/^\$?\s*[\d,]+(\.\d+)?$/.test(txt) && txt.includes('$')) return td;
+    }
+    return cells[1] || cells[0] || null;
+  }
+
   function applyLiveTick(sym, price) {
-    const rows = [...document.querySelectorAll('table tbody tr')];
-    for (const tr of rows) {
-      if (tr.closest('#whales-modal, #chart-modal, #div-modal')) continue;
-      const firstText = (tr.cells?.[0]?.innerText || '').toUpperCase();
-      if (!firstText.includes(sym)) continue;
-      const cell = findPriceCell(tr);
-      if (!cell) break;
+    if (!Number.isFinite(price) || price <= 0) return;
+    const tr = findRowBySymbol(sym);
+    if (!tr) return;
+    const cell = findPriceCell(tr);
+    if (!cell) return;
 
-      const prev = lastPrice.get(sym);
-      lastPrice.set(sym, price);
+    const prev = lastPrice.get(sym);
+    lastPrice.set(sym, price);
 
-      const formatted = '$' + price.toLocaleString('en-US', {
-        minimumFractionDigits: price < 1 ? 4 : 2,
-        maximumFractionDigits: price < 10 ? 4 : 2
-      });
+    const formatted = '$' + price.toLocaleString('en-US', {
+      minimumFractionDigits: price < 1 ? 4 : 2,
+      maximumFractionDigits: price < 10 ? 4 : 2
+    });
+    if (cell.textContent !== formatted) {
       cell.textContent = formatted;
-
       cell.classList.remove('tick-up', 'tick-down');
       void cell.offsetWidth;
       if (typeof prev === 'number' && prev !== price) {
         cell.classList.add(price > prev ? 'tick-up' : 'tick-down');
       }
-      break;
     }
   }
 
+  async function pollFallback() {
+    if (wsAlive) return;
+    try {
+      const symbols = encodeURIComponent(JSON.stringify(Object.values(SYM_TO_PAIR)));
+      const res = await fetch(`https://api.binance.com/api/v3/ticker/price?symbols=${symbols}`);
+      if (!res.ok) return;
+      const list = await res.json();
+      const byPair = Object.fromEntries((list || []).map(x => [x.symbol, parseFloat(x.price)]));
+      for (const [sym, pair] of Object.entries(SYM_TO_PAIR)) {
+        if (byPair[pair]) applyLiveTick(sym, byPair[pair]);
+      }
+    } catch (_) {}
+  }
+
   function connectStream() {
-    const streams = Object.values(SYM_TO_PAIR).map(p => `${p}@trade`).join('/');
-    if (!streams) return;
-    try { ws = new WebSocket(`wss://stream.binance.com:9443/stream?streams=${streams}`); }
-    catch (_) { return; }
+    const streams = Object.values(SYM_TO_PAIR).map(s => `${s.toLowerCase()}@trade`).join('/');
+    try {
+      ws = new WebSocket(`wss://stream.binance.com:9443/stream?streams=${streams}`);
+    } catch (_) {
+      wsAlive = false;
+      return;
+    }
+
+    ws.onopen = () => { wsAlive = true; };
 
     ws.onmessage = (ev) => {
       try {
         const msg = JSON.parse(ev.data);
-        const stream = msg?.stream || '';
-        const pair = stream.split('@')[0];
-        const price = parseFloat(msg?.data?.p);
-        if (!pair || Number.isNaN(price)) return;
+        const payload = msg?.data || msg;
+        const pair = (payload?.s || (msg?.stream || '').split('@')[0] || '').toUpperCase();
+        const price = parseFloat(payload?.p);
         const sym = Object.keys(SYM_TO_PAIR).find(k => SYM_TO_PAIR[k] === pair);
-        if (sym) applyLiveTick(sym, price);
+        if (sym && Number.isFinite(price)) applyLiveTick(sym, price);
       } catch (_) {}
     };
 
-    ws.onclose = () => {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = setTimeout(connectStream, 4000);
+    const drop = () => {
+      wsAlive = false;
+      try { ws.close(); } catch (_) {}
+      setTimeout(connectStream, 4000);
     };
-    ws.onerror = () => { try { ws.close(); } catch (_) {} };
+    ws.onclose = drop;
+    ws.onerror = drop;
   }
 
-  setTimeout(connectStream, 1200);
+  setTimeout(() => {
+    connectStream();
+    pollFallback();
+    setInterval(pollFallback, 3000);
+  }, 1000);
 })();
 </script>
 </body>
