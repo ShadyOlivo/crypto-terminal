@@ -479,6 +479,28 @@
         .tick-up { animation: tickUp 0.45s ease-out; }
         .tick-down { animation: tickDown 0.45s ease-out; }
 
+    
+        @keyframes hexPulse {
+            0%, 100% {
+                color: #c084fc;
+                text-shadow: 0 0 6px rgba(176, 38, 255, 0.45);
+                transform: scale(1) rotate(0deg);
+            }
+            50% {
+                color: #f3e8ff;
+                text-shadow: 0 0 14px rgba(176, 38, 255, 0.95);
+                transform: scale(1.08) rotate(15deg);
+            }
+        }
+        #status-text {
+            display: inline-block;
+            animation: hexPulse 3.2s ease-in-out infinite;
+            will-change: transform, text-shadow;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #status-text { animation: none; }
+        }
+
     </style>
 </head>
 <body>
