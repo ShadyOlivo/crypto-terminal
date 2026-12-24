@@ -530,7 +530,7 @@
         <div id="ai-pulse-bar" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;padding:0.45rem 0.75rem;margin-bottom:0.75rem;border:1px solid rgba(176,38,255,0.55);background:rgba(176,38,255,0.08);font-size:0.78rem;">
         <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">
             <span style="color:#d8b4fe;font-weight:bold;">CLK//LIVE</span>
-            <span>⬡</span>
+            <span id="live-clock-hms" style="color:#f3e8ff;font-family:monospace;font-size:0.95rem;font-weight:bold;letter-spacing:0.06em;">00:00:00</span>
             <span style="color:var(--muted);">|</span>
             <span>⬡</span>
         </div>
@@ -1573,6 +1573,22 @@
   }
 
   setTimeout(connectCoinbase, 1200);
+})();
+</script>
+<script>
+(() => {
+  function tickClock() {
+    const hms = document.getElementById('live-clock-hms');
+    const dt = document.getElementById('live-clock-date');
+    const utc = document.getElementById('live-clock-utc');
+    const now = new Date();
+    if (hms) hms.textContent = now.toTimeString().slice(0, 8);
+    if (dt) dt.textContent = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: '2-digit' });
+    if (utc) utc.textContent = 'UTC ' + now.toISOString().slice(11, 19);
+  }
+  if (window.__cryptoTerminalClockTimer) clearInterval(window.__cryptoTerminalClockTimer);
+  tickClock();
+  window.__cryptoTerminalClockTimer = setInterval(tickClock, 250);
 })();
 </script>
 </body>
