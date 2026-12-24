@@ -1460,5 +1460,53 @@
   window.__cryptoTerminalClockTimer = setInterval(tickClock, 250);
 })();
 </script>
+
+<div id="satoshi-widget" style="position:fixed;bottom:14px;right:14px;z-index:40;background:rgba(12,10,18,0.92);border:1px solid rgba(176,38,255,0.6);box-shadow:0 0 12px rgba(176,38,255,0.22);padding:0.5rem 0.75rem;font-family:monospace;font-size:0.72rem;color:#e9d5ff;backdrop-filter:blur(4px);min-width:210px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:0.2rem;">
+        <span style="color:#b026ff;font-weight:bold;">GENESIS // BLOQUE 0</span>
+        <a href="https://mempool.space/address/1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa" target="_blank" rel="noopener noreferrer" style="color:#c084fc;text-decoration:none;" title="Ver en Mempool">[↗]</a>
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:0.5rem;">
+        <span style="color:rgba(233,213,255,0.65);">Saldo:</span>
+        <span id="satoshi-bal" style="color:#f3e8ff;font-weight:bold;">-- BTC</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:0.5rem;">
+        <span style="color:rgba(233,213,255,0.65);">Estado:</span>
+        <span id="satoshi-txs" style="color:#d8b4fe;">Intacta · -- txs</span>
+    </div>
+</div>
+
+<script>
+(() => {
+  const ADDR = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';
+  async function loadGenesis() {
+    const balEl = document.getElementById('satoshi-bal');
+    const txEl = document.getElementById('satoshi-txs');
+    if (!balEl || !txEl) return;
+    try {
+      const res = await fetch(`https://mempool.space/api/address/${ADDR}`);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const funded = data?.chain_stats?.funded_txo_sum || 0;
+      const spent = data?.chain_stats?.spent_txo_sum || 0;
+      const txs = data?.chain_stats?.tx_count || 0;
+      const btc = (funded - spent) / 1e8;
+      balEl.textContent = `${btc.toFixed(2)} BTC`;
+      txEl.textContent = `Intacta · ${txs.toLocaleString()} txs`;
+      localStorage.setItem('cripto_terminal_genesis', JSON.stringify({ btc, txs }));
+    } catch (_) {
+      try {
+        const cached = JSON.parse(localStorage.getItem('cripto_terminal_genesis') || 'null');
+        if (cached) {
+          balEl.textContent = `${cached.btc.toFixed(2)} BTC`;
+          txEl.textContent = `Intacta · ${cached.txs.toLocaleString()} txs`;
+        }
+      } catch (_) {}
+    }
+  }
+  loadGenesis();
+})();
+</script>
+
 </body>
 </html>
