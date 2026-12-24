@@ -489,7 +489,7 @@
                 <span>CRIPTO // TERMINAL</span>
             </div>
             <div class="header-actions">
-                <span id="status-text">sync: iniciando...</span>
+                <span id="status-text">⬡</span>
                 <button id="refresh-btn">[↻] Sync</button>
                 <span id="fng-badge">F&amp;G: --</span>
                 <button type="button" id="open-chart-btn">[◔] Gráfica</button>
@@ -764,7 +764,7 @@
                 latestMarketData = data;
                 renderList(data);
                 const now = new Date();
-                statusText.textContent = '⬡'2-digit', minute: '2-digit', second: '2-digit' })}`;
+                statusText.textContent = '⬡';
             } catch (err) {
                 statusText.textContent = '⬡';
             }
@@ -1439,39 +1439,6 @@
 
 
 
-<script>
-(() => {
-  function tickClock() {
-    const now = new Date();
-    const hms = document.getElementById('live-clock-hms');
-    const dt = document.getElementById('live-clock-date');
-    const utc = document.getElementById('live-clock-utc');
-    if (hms) {
-      hms.textContent = now.toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: false
-      });
-    }
-    if (dt) {
-      dt.textContent = now.toLocaleDateString([], {
-        weekday: 'short',
-        year: 'numeric',
-        month: 'short',
-        day: '2-digit'
-      });
-    }
-    if (utc) {
-      utc.textContent = 'UTC ' + now.toISOString().slice(11, 19);
-    }
-  }
-
-  if (window.__cryptoTerminalClockTimer) clearInterval(window.__cryptoTerminalClockTimer);
-  tickClock();
-  window.__cryptoTerminalClockTimer = setInterval(tickClock, 250);
-})();
-</script>
 
 <div id="satoshi-widget" style="position:fixed;bottom:14px;right:14px;z-index:40;background:rgba(12,10,18,0.92);border:1px solid rgba(176,38,255,0.6);box-shadow:0 0 12px rgba(176,38,255,0.22);padding:0.5rem 0.75rem;font-family:monospace;font-size:0.72rem;color:#e9d5ff;backdrop-filter:blur(4px);min-width:210px;">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:0.2rem;">
