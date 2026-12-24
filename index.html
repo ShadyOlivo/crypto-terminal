@@ -749,11 +749,11 @@
             if (watchlist.length === 0) {
                 watchlistEl.innerHTML = '<div class="empty-msg">Sin monedas en seguimiento. Usa [+] Moneda para agregar.</div>';
                 updatePortfolioSummary([]);
-                statusText.textContent = 'sync: idle';
+                statusText.textContent = '⬡';
                 return;
             }
 
-            statusText.textContent = 'sync: actualizando...';
+            statusText.textContent = '⬡';
             const ids = watchlist.join(',');
             const url = `https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${ids}&order=market_cap_desc&sparkline=false`;
 
@@ -764,9 +764,9 @@
                 latestMarketData = data;
                 renderList(data);
                 const now = new Date();
-                statusText.textContent = `sync: ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+                statusText.textContent = '⬡'2-digit', minute: '2-digit', second: '2-digit' })}`;
             } catch (err) {
-                statusText.textContent = 'sync: esperando API...';
+                statusText.textContent = '⬡';
             }
         }
 
