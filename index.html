@@ -1613,5 +1613,96 @@
   window.__cryptoTerminalClockTimer = setInterval(tickClock, 250);
 })();
 </script>
+<script>
+(() => {
+  const CACHE_KEY = 'crypto_terminal_prices_v1';
+  const CG_IDS = {
+    BTC: 'bitcoin', ETH: 'ethereum', SOL: 'solana', LINK: 'chainlink',
+    DOT: 'polkadot', POL: 'polygon-ecosystem-token', BCH: 'bitcoin-cash'
+  };
+
+  function fmtPrice(price) {
+    return '$' + price.toLocaleString('en-US', {
+      minimumFractionDigits: price < 1 ? 4 : 2,
+      maximumFractionDigits: price < 10 ? 4 : 2
+    });
+  }
+
+  function findRowBySymbol(sym) {
+    const rows = [...document.querySelectorAll('table tbody tr')];
+    for (const tr of rows) {
+      if (tr.closest('#whales-modal, #chart-modal, #div-modal')) continue;
+      const cells = [...tr.querySelectorAll('td')];
+      if (cells.some(td => new RegExp(`\\b${sym}\\b`, 'i').test(td.innerText || ''))) return tr;
+    }
+    return null;
+  }
+
+  function findPriceCell(tr) {
+    const cells = [...tr.querySelectorAll('td')];
+    for (const td of cells) {
+      const txt = (td.innerText || '').trim();
+      if (/^\$?\s*[\d,]+(\.\d+)?$/.test(txt) && txt.includes('$')) return td;
+    }
+    return cells[1] || cells[0] || null;
+  }
+
+  function paintPrices(map, tag) {
+    let updated = 0;
+    for (const [sym, price] of Object.entries(map || {})) {
+      if (!Number.isFinite(price) || price <= 0) continue;
+      const tr = findRowBySymbol(sym);
+      if (!tr) continue;
+      const cell = findPriceCell(tr);
+      if (!cell) continue;
+      const next = fmtPrice(price);
+      if (cell.textContent !== next) {
+        cell.textContent = next;
+        updated++;
+      }
+    }
+    if (updated > 0) {
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), prices: map, tag }));
+      } catch (_) {}
+    }
+  }
+
+  // 1) Pintado instantáneo desde caché local (0s de espera)
+  try {
+    const raw = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+    if (raw?.prices && (Date.now() - (raw.ts || 0)) < 1000 * 60 * 60 * 24) {
+      paintPrices(raw.prices, 'cache');
+    }
+  } catch (_) {}
+
+  // 2) Referencia agregada (más cercana a CoinMarketCap) con timeout corto
+  async function syncCoinGecko() {
+    const ids = Object.values(CG_IDS).join(',');
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3500);
+    try {
+      const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd`, {
+        signal: ctrl.signal,
+        cache: 'no-store'
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const map = {};
+      for (const [sym, id] of Object.entries(CG_IDS)) {
+        const val = data?.[id]?.usd;
+        if (typeof val === 'number' && val > 0) map[sym] = val;
+      }
+      paintPrices(map, 'cg');
+    } catch (_) {
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  syncCoinGecko();
+  setInterval(syncCoinGecko, 15000);
+})();
+</script>
 </body>
 </html>
