@@ -1790,5 +1790,29 @@
   setInterval(syncResilient, 20000);
 })();
 </script>
+<script>
+(() => {
+  const KEY = 'crypto_terminal_prices_v3';
+  const rows = [...document.querySelectorAll('table tbody tr')].filter(
+    tr => !tr.closest('#whales-modal, #chart-modal, #div-modal')
+  );
+  if (!rows.length) {
+    console.warn('[crypto-terminal] No se encontraron filas en table tbody tr');
+    return;
+  }
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (raw?.prices && Object.keys(raw.prices).length) return;
+  } catch (_) {}
+
+  // Si nunca hubo respuesta de red (p. ej. ERR_CONNECTION_RESET), evita tabla vacía
+  const fallbackNote = document.createElement('div');
+  fallbackNote.id = 'net-reset-banner';
+  fallbackNote.textContent = 'NET_RESET: sin respuesta en vivo (revisa red/VPN o F12)';
+  fallbackNote.style.cssText = 'font-size:12px;color:#f59e0b;margin:6px 0;';
+  const tbl = document.querySelector('table');
+  if (tbl && !document.getElementById('net-reset-banner')) tbl.before(fallbackNote);
+})();
+</script>
 </body>
 </html>
